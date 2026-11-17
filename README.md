@@ -325,7 +325,7 @@ Each script only checks what exists in its Liferay version, so older versions pr
 ### Script version
 
 Every script prints its version as `uas_version` near the end of the output. The latest version is in
-[`VERSION`](VERSION) (raw: `https://raw.githubusercontent.com/LGSAPAC/liferay-upgrade-report-script/main/VERSION`).
+[`VERSION`](VERSION) (raw: `https://raw.githubusercontent.com/Liferay-Community-APAC/liferay-upgrade-report-script/main/VERSION`).
 Always download the script again before an assessment instead of reusing an old copy: the web page always copies
 the latest script. A report with an older `uas_version`, or without one, misses newer checks (for example the
 hosting model, the deprecation checks and the sizing data), so Liferay may ask you to run the latest script again.
