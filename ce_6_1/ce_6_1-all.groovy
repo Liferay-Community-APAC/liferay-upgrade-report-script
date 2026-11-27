@@ -15,6 +15,15 @@ def DEFAULT_DATE_FORMAT = "yyyy-MM-dd HH.mm.ss.SSSSS Z"
 def UAS_MASK_PRIVATE_DATA = false
 // ---------------------------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------------------------
+// BACKGROUND OPTION
+// Set to true if running the script ends with a time-out error. On large installations the run can take longer
+// than a proxy or load balancer in front of Liferay allows for one request. The report then runs in the background
+// on this server: run the script again (with this option still true) after a few minutes to see the progress and,
+// once it is finished, the report. In a cluster, run it on the same node both times.
+def UAS_RUN_IN_BACKGROUND = false
+// ---------------------------------------------------------------------------------------------------------------
+
 // the @...@ tokens can in theory contain ' or ", so use a safe way to write these as Groovy String literals
 def uasMetadata = [
         projectVersion: """\
@@ -884,6 +893,9 @@ try {
 
         List<TableInfo> tables = new ArrayList<TableInfo>();
 
+        def uasEstimates = uasQueryRowEstimates(connection)
+        def uasEstimated = []
+
         while (rs.next()) {
             String tableName = rs.getString("TABLE_NAME");
             String tableType = rs.getString("TABLE_TYPE");
@@ -895,6 +907,14 @@ try {
             ResultSet rs2 = null;
 
             try {
+                Long uasEstimate = uasEstimates[tableName.toLowerCase()]
+                if (uasEstimate != null && uasEstimate >= 1000000L) {
+                    // very large table: estimate from the database statistics instead of count(*)
+                    tables.add(new TableInfo(tableName, (int) Math.min(uasEstimate, (long) Integer.MAX_VALUE)));
+                    uasEstimated << tableName
+                    continue
+                }
+
                 ps = connection.prepareStatement(
                     "select count(*) from " + tableName);
 
@@ -924,6 +944,8 @@ try {
 
         println UASUtils.toCSVLine('data_tables_count', "${tables.size}", "");
         println UASUtils.toCSVLine('data_tables_info', "", "${tableDetails.toString()}");
+        println UASUtils.toCSVLine('data_tables_estimated_count', uasEstimated.size(),
+                "Tables with 1000000 or more rows: row count estimated from the database statistics instead of count(*), so that very large tables cannot make the run time out:\n${uasEstimated.collect { " - ${it}" }.join('\n')}");
     }
     finally {
         DataAccess.cleanUp(connection, ps, rs);
@@ -1705,6 +1727,129 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
 } // END invoke__1_compatibility_groovy()
 // END included '1_compatibility.groovy'
 
+// BEGIN included '_uas_large_installations.groovy'
+
+// Estimated rows per table from the database statistics (no table scan): table name in lower case -> rows.
+// Empty for databases without statistics (e.g. HSQL) or when they cannot be read.
+def uasQueryRowEstimates(java.sql.Connection connection) {
+    def estimates = [:]
+    def statement = null
+    def resultSet = null
+    try {
+        String product = (connection.getMetaData().getDatabaseProductName() ?: '').toLowerCase()
+        String sql = null
+        if (product.contains('postgres')) {
+            sql = "select c.relname, greatest(c.reltuples::bigint, coalesce(s.n_live_tup, 0)) from pg_class c " +
+                    "join pg_namespace n on n.oid = c.relnamespace left join pg_stat_user_tables s on s.relid = c.oid " +
+                    "where c.relkind in ('r', 'p') and n.nspname = current_schema()"
+        } else if (product.contains('mysql') || product.contains('mariadb')) {
+            sql = "select table_name, table_rows from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE'"
+        } else if (product.contains('microsoft') || product.contains('sql server')) {
+            sql = "select t.name, sum(p.rows) from sys.tables t join sys.partitions p on p.object_id = t.object_id and p.index_id in (0, 1) " +
+                    "where t.schema_id = schema_id() group by t.name"
+        } else if (product.contains('oracle')) {
+            sql = "select table_name, num_rows from user_tables"
+        } else if (product.contains('db2')) {
+            sql = "select tabname, card from syscat.tables where tabschema = current schema and type = 'T'"
+        }
+        if (sql != null) {
+            statement = connection.createStatement()
+            try {
+                statement.setQueryTimeout(60)
+            } catch (Throwable ignored) {
+            }
+            resultSet = statement.executeQuery(sql)
+            while (resultSet.next()) {
+                def name = resultSet.getString(1)
+                def rows = resultSet.getObject(2)
+                if (name != null && rows instanceof Number && ((Number) rows).longValue() >= 0) {
+                    estimates[name.toLowerCase()] = ((Number) rows).longValue()
+                }
+            }
+        }
+    } catch (Throwable ignored) {
+    } finally {
+        try { resultSet?.close() } catch (Throwable ignored) {}
+        try { statement?.close() } catch (Throwable ignored) {}
+    }
+    return estimates
+}
+
+// Background option (UAS_RUN_IN_BACKGROUND): runs the report in a background thread of this server and keeps the
+// output in memory; the next run of the script shows the progress or, once it is finished, the report.
+// Nothing is written to the database or to files.
+def uasRunInBackground(Closure report, Map metadata) {
+    def jobs = System.getProperties()
+    String key = 'uas.background.' + metadata['sourceSetLabel']
+    def job = jobs.get(key)
+    if (job instanceof Map && job['status'] == 'running') {
+        long seconds = (System.currentTimeMillis() - ((Date) job['started']).getTime()).intdiv(1000)
+        def lines = job['output'].toString().readLines()
+        def lastKey = lines.reverse().find { it.startsWith('"') }?.tokenize('"')?.find()
+        println "The upgrade assessment report is still running in the background on this server (started ${seconds} seconds ago, " +
+                "${lines.size()} lines so far${lastKey ? ', last item: ' + lastKey : ''})."
+        println "Run the script again in a few minutes to get the report."
+        return
+    }
+    if (job instanceof Map && job['status'] == 'done') {
+        jobs.remove(key)
+        print job['output'].toString()
+        return
+    }
+
+    def output = new StringWriter()
+    job = java.util.Collections.synchronizedMap([status: 'running', started: new Date(), output: output])
+    jobs.put(key, job)
+
+    def loadClass = { String name ->
+        try {
+            return this.getClass().getClassLoader().loadClass(name)
+        } catch (Throwable ignored) {
+            return null
+        }
+    }
+    def companyThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.CompanyThreadLocal') ?:
+            loadClass('com.liferay.portal.security.auth.CompanyThreadLocal')
+    def principalThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.PrincipalThreadLocal') ?:
+            loadClass('com.liferay.portal.security.auth.PrincipalThreadLocal')
+    def permissionThreadLocal = loadClass('com.liferay.portal.kernel.security.permission.PermissionThreadLocal') ?:
+            loadClass('com.liferay.portal.security.permission.PermissionThreadLocal')
+    def companyId = null
+    def userName = null
+    def permissionChecker = null
+    try { companyId = companyThreadLocal?.getCompanyId() } catch (Throwable ignored) {}
+    try { userName = principalThreadLocal?.getName() } catch (Throwable ignored) {}
+    try { permissionChecker = permissionThreadLocal?.getPermissionChecker() } catch (Throwable ignored) {}
+    def contextClassLoader = Thread.currentThread().getContextClassLoader()
+    def script = this
+
+    println "The upgrade assessment report has started in the background on this server (UAS_RUN_IN_BACKGROUND = true)."
+    println "Run the script again in a few minutes: it then shows the progress or, once it is finished, the report."
+    println "In a cluster, run it on the same node both times."
+
+    def thread = new Thread({
+        Thread.currentThread().setContextClassLoader(contextClassLoader)
+        try { if (companyId != null) companyThreadLocal.setCompanyId(companyId) } catch (Throwable ignored) {}
+        try { if (userName != null) principalThreadLocal.setName(userName) } catch (Throwable ignored) {}
+        try { if (permissionChecker != null) permissionThreadLocal.setPermissionChecker(permissionChecker) } catch (Throwable ignored) {}
+        def writer = new PrintWriter(output, true)
+        script.getBinding().setVariable('out', writer)
+        try {
+            report()
+        } catch (Throwable t) {
+            writer.println "UAS ERROR: the background run failed: ${t}"
+        } finally {
+            writer.flush()
+            job['finished'] = new Date()
+            job['status'] = 'done'
+        }
+    } as Runnable, 'uas-upgrade-assessment')
+    thread.setDaemon(true)
+    thread.start()
+}
+
+// END included '_uas_large_installations.groovy'
+
 // BEGIN included 'ce_edition.groovy' (Liferay Portal Community Edition only)
 // Only uses APIs available from Liferay Portal 6.1 to 7.4, and only reads data.
 
@@ -1808,6 +1953,10 @@ def invoke__ce_edition_groovy(Map<String, Object> uasContext) {
 // END included 'ce_edition.groovy'
 
 // invoke the topic scripts' wrapper functions                         
+import groovy.time.TimeCategory 
+import groovy.time.TimeDuration
+// BEGIN report run (UAS_RUN_IN_BACKGROUND)
+def uasRunReport = {
 uasInitPrivacy(UAS_MASK_PRIVATE_DATA)
 
 def uasContext = [ debug: false ]
@@ -1821,8 +1970,6 @@ invoke__3_database_info_groovy(uasContext)
   
 // BEGIN common/_combined-footer.groovy
 
-import groovy.time.TimeCategory 
-import groovy.time.TimeDuration
 
 // 'Map uasMetadata' should have been defined in _combined-header.groovy
 uasMetadata['endDate'] = new Date()
@@ -1842,3 +1989,12 @@ println """\
     """.stripIndent()
 
 // END common/_combined-footer.groovy
+}
+
+if (UAS_RUN_IN_BACKGROUND) {
+    uasRunInBackground(uasRunReport, uasMetadata)
+} else {
+    uasRunReport()
+}
+// END report run (UAS_RUN_IN_BACKGROUND)
+

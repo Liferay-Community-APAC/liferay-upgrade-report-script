@@ -15,8 +15,8 @@ page, or add `?lang=de`, `es`, `fr`, `it`, `pt` or `ja` to the link.
 > - The scripts are **read-only**: they only read configuration and count records. They do not change data or settings.
 > - Run them on a **UAT / test environment only, never on production**. Use a UAT copy that is as close to production
 >   as possible (same version, a recent copy of the database and document library, the same custom plugins).
-> - On a large database the script can take several minutes, because it counts the rows of every table. Run it
->   outside busy hours.
+> - On a large database the script can take several minutes. Run it outside busy hours. If it ends with a
+>   time-out error, use the background option (see Step 1).
 > - You run these scripts **at your own risk**.
 
 The Liferay upgrade program has five phases:
@@ -133,6 +133,13 @@ A Quarterly Release script works for every patch of that quarter (for example `d
      placeholder every time the same value appears). All counts stay the same, and the output contains
      `"uas_private_data_masked", "true"`. Names of custom code (portlets, plugins, modules, themes, object
      definitions) are not masked, because Liferay needs them to assess the upgrade.
+   - **Optional, large installations:** if running the script ends with a time-out error (a proxy or load
+     balancer in front of Liferay allows each request only a limited time), change
+     `def UAS_RUN_IN_BACKGROUND = false` to `def UAS_RUN_IN_BACKGROUND = true` near the top of the pasted script.
+     The report then runs in the background on the server: the first run only confirms that it started. Wait a
+     few minutes, then click **Execute** again with the same script: it shows the progress or, once it is
+     finished, the full report. In a cluster, run it on the same node both times. Nothing is written to the
+     database or to files; the report is kept in memory until you get it.
 4. Click **Execute** and wait until the page reloads. Don't click again or close the page while it runs.
 5. The result appears in the **Output** box below the script. It starts with `"Key", "Value", "Description"` and
    ends with lines starting with `"uas_`.
@@ -213,8 +220,13 @@ The scripts are built to always finish and always print every key:
 - Optional modules are loaded when the script runs instead of being imported, so a missing module cannot stop the
   script from starting. With Commerce deactivated, `newitems_total_commerce_products` is counted in its database
   table.
-- Every table count has its own time limit (120 s); tables that cannot be counted are listed in
-  `data_tables_unreadable_count`.
+- Tables with 1 million rows or more are not counted one by one: their row count is the estimate from the
+  database statistics (PostgreSQL, MySQL / MariaDB, SQL Server, Oracle, DB2), which takes no time. These tables are
+  listed in `data_tables_estimated_count`, and the `data_*` counts of the same tables use the same estimates.
+  The other tables are counted exactly; every table count has its own time limit (120 s), and tables that cannot be
+  counted are listed in `data_tables_unreadable_count`.
+- Page sets per theme and object entries per object definition are counted in the database with one grouped
+  query, so millions of users (each with personal pages) or object entries do not slow the run down.
 - `uas_section_durations` shows how long each part took, which helps if the Script console times out on very large
   installations.
 

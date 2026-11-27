@@ -98,5 +98,38 @@ def uasTimed(Map<String, Object> timings, String name, Closure body) {
     }
 }
 
+// - uasCount: counts the rows of a whole table. Exact (the given counter) for tables with fewer than
+//   UAS_EXACT_COUNT_LIMIT rows according to the database statistics, or when there are no statistics; for bigger
+//   tables the statistics estimate is used, so that tables with tens of millions of rows cannot make the run time
+//   out. The estimated counts are listed in data_tables_estimated_count.
+
+@groovy.transform.Field long UAS_EXACT_COUNT_LIMIT = 1000000L
+@groovy.transform.Field Map<String, Long> _uasRowEstimates = null
+@groovy.transform.Field Map<String, Long> _uasEstimatedCounts = [:]
+
+def uasRowEstimates() {
+    if (_uasRowEstimates == null) {
+        def connection = null
+        try {
+            connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+            _uasRowEstimates = uasQueryRowEstimates(connection)
+        } catch (Throwable ignored) {
+            _uasRowEstimates = [:]
+        } finally {
+            com.liferay.portal.kernel.dao.jdbc.DataAccess.cleanUp(connection)
+        }
+    }
+    return _uasRowEstimates
+}
+
+def uasCount(String tableName, Closure exactCounter) {
+    Long estimate = uasRowEstimates()[tableName.toLowerCase()]
+    if (estimate != null && estimate >= UAS_EXACT_COUNT_LIMIT) {
+        _uasEstimatedCounts[tableName] = estimate
+        return estimate
+    }
+    return exactCounter()
+}
+
 // END included '_uas_helpers.groovy'
 

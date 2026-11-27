@@ -49,7 +49,27 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             def tables = []
             def unreadable = []
 
+            // Row estimates from the database statistics (no table scan). Tables with at least exactLimit estimated
+            // rows are not counted with count(*), which can take minutes on tables with tens of millions of rows and
+            // made the run time out; their estimate is reported instead. After budgetSeconds of exact counting, the
+            // remaining tables also use their estimate (when there is one).
+            long exactLimit = (uasContext['tableCountExactLimit'] ?: 1000000L) as long
+            long budgetMillis = ((uasContext['tableCountBudgetSeconds'] ?: 120) as long) * 1000L
+            def estimates = [:]
+            try {
+                estimates = uasQueryRowEstimates(connection)
+            } catch (Throwable ignored) {
+            }
+            def estimated = []
+            long countingStart = System.currentTimeMillis()
+
             tableNames.each { String tableName ->
+                Long estimate = estimates[tableName.toLowerCase()]
+                if (estimate != null && (estimate >= exactLimit || System.currentTimeMillis() - countingStart > budgetMillis)) {
+                    tables << [name: tableName, rows: estimate]
+                    estimated << tableName
+                    return
+                }
                 def statement = null
                 ResultSet countResult = null
                 try {
@@ -79,6 +99,15 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine('data_tables_info', "", "${tableDetails.toString()}")
             println UASUtils.toCSVLine('data_tables_unreadable_count', unreadable.size(),
                     "Tables that could not be counted (query timeout ${queryTimeoutSeconds}s or error):\n${unreadable.collect { " - ${it}" }.join('\n')}")
+            def estimatedCounts = [:]
+            try {
+                estimatedCounts.putAll(_uasEstimatedCounts)
+            } catch (Throwable ignored) {
+            }
+            println UASUtils.toCSVLine('data_tables_estimated_count', estimated.size(),
+                    "Tables with ${exactLimit} or more rows: row count estimated from the database statistics instead of count(*), so that very large tables cannot make the run time out" +
+                            (estimatedCounts ? " (the data_* counts of the tables ${estimatedCounts.keySet().join(', ')} use the same estimates)" : '') +
+                            ":\n${estimated.collect { " - ${it}" }.join('\n')}")
         }
         finally {
             DataAccess.cleanUp(connection, null, rs)

@@ -98,11 +98,11 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
         if (variant == '7.4') {
             println UASUtils.toCSVLine("data_ddm_contents_count", "", "n/a (deprecated in 7.4+)")
             uasGuard(['data_ddm_fields_count']) {
-                println UASUtils.toCSVLine("data_ddm_fields_count", "${uasClass('com.liferay.dynamic.data.mapping.service.DDMFieldLocalServiceUtil').getDDMFieldsCount()}", "")
+                println UASUtils.toCSVLine("data_ddm_fields_count", "${uasCount('DDMField') { uasClass('com.liferay.dynamic.data.mapping.service.DDMFieldLocalServiceUtil').getDDMFieldsCount() }}", "")
             }
         } else {
             uasGuard(['data_ddm_contents_count']) {
-                println UASUtils.toCSVLine("data_ddm_contents_count", "${uasClass('com.liferay.dynamic.data.mapping.service.DDMContentLocalServiceUtil').getDDMContentsCount()}", "") // this question keys is not present in 7.4 script
+                println UASUtils.toCSVLine("data_ddm_contents_count", "${uasCount('DDMContent') { uasClass('com.liferay.dynamic.data.mapping.service.DDMContentLocalServiceUtil').getDDMContentsCount() }}", "") // this question keys is not present in 7.4 script
             }
         }
         uasGuard(['data_ddm_structures_count']) {
@@ -112,7 +112,7 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine("data_ddm_templates_count", "${DDMTemplateLocalServiceUtil.getDDMTemplatesCount()}", "")
         }
         uasGuard(['data_dl_files_count']) {
-            println UASUtils.toCSVLine("data_dl_files_count", "${DLFileEntryLocalServiceUtil.getDLFileEntriesCount()}", "")
+            println UASUtils.toCSVLine("data_dl_files_count", "${uasCount('DLFileEntry') { DLFileEntryLocalServiceUtil.getDLFileEntriesCount() }}", "")
         }
         if (variant != '7.0') {
             uasGuard(['data_fragments_count']) {
@@ -120,13 +120,13 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
             }
         }
         uasGuard(['data_journal_articles_count']) {
-            println UASUtils.toCSVLine("data_journal_articles_count", "${JournalArticleLocalServiceUtil.getJournalArticlesCount()}", "")
+            println UASUtils.toCSVLine("data_journal_articles_count", "${uasCount('JournalArticle') { JournalArticleLocalServiceUtil.getJournalArticlesCount() }}", "")
         }
         uasGuard(['data_layouts_count']) {
-            println UASUtils.toCSVLine("data_layouts_count", "${countOf('layouts') { LayoutLocalServiceUtil.getLayoutsCount() }}", "")
+            println UASUtils.toCSVLine("data_layouts_count", "${countOf('layouts') { uasCount('Layout') { LayoutLocalServiceUtil.getLayoutsCount() } }}", "")
         }
         uasGuard(['data_layouts_friendly_url_count']) {
-            println UASUtils.toCSVLine("data_layouts_friendly_url_count", "${LayoutFriendlyURLLocalServiceUtil.getLayoutFriendlyURLsCount()}", "")
+            println UASUtils.toCSVLine("data_layouts_friendly_url_count", "${uasCount('LayoutFriendlyURL') { LayoutFriendlyURLLocalServiceUtil.getLayoutFriendlyURLsCount() }}", "")
         }
         if (variant != '7.0') {
             uasGuard(['data_page_templates_count']) {
@@ -148,8 +148,8 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
         println UASUtils.toCSVLine("data_user_private_pages_enabled", "${com.liferay.portal.kernel.util.PropsUtil.get('layout.user.private.layouts.enabled')}", "")
         println UASUtils.toCSVLine("data_user_public_pages_enabled", "${com.liferay.portal.kernel.util.PropsUtil.get('layout.user.public.layouts.enabled')}", "")
         uasGuard(['data_users_count', 'data_users_layouts_count', 'data_custom_layouts_count']) {
-            def usersCount = countOf('users') { UserLocalServiceUtil.getUsersCount() }
-            def layoutsCount = countOf('layouts') { LayoutLocalServiceUtil.getLayoutsCount() }
+            def usersCount = countOf('users') { uasCount('User_') { UserLocalServiceUtil.getUsersCount() } }
+            def layoutsCount = countOf('layouts') { uasCount('Layout') { LayoutLocalServiceUtil.getLayoutsCount() } }
             println UASUtils.toCSVLine("data_users_count", "${usersCount}", "")
 
             if (layoutsCount > usersCount) {
@@ -309,22 +309,22 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
         if (variant == '7.4') {
             // Additional 7.4 / Quarterly Release data points
             [
-                    [key: 'data_forms_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalServiceUtil', method: 'getDDMFormInstancesCount', comment: 'Via DDMFormInstanceLocalServiceUtil::getDDMFormInstancesCount'],
-                    [key: 'data_form_records_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceRecordLocalServiceUtil', method: 'getDDMFormInstanceRecordsCount', comment: 'Via DDMFormInstanceRecordLocalServiceUtil::getDDMFormInstanceRecordsCount'],
-                    [key: 'data_layout_page_template_structures_count', className: 'com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalServiceUtil', method: 'getLayoutPageTemplateStructuresCount', comment: 'Content pages / page templates / master pages structures, via LayoutPageTemplateStructureLocalServiceUtil'],
-                    [key: 'data_asset_entries_count', className: 'com.liferay.asset.kernel.service.AssetEntryLocalServiceUtil', method: 'getAssetEntriesCount', comment: 'Via AssetEntryLocalServiceUtil::getAssetEntriesCount'],
-                    [key: 'data_dl_file_versions_count', className: 'com.liferay.document.library.kernel.service.DLFileVersionLocalServiceUtil', method: 'getDLFileVersionsCount', comment: 'Via DLFileVersionLocalServiceUtil::getDLFileVersionsCount'],
-                    [key: 'data_organizations_count', className: 'com.liferay.portal.kernel.service.OrganizationLocalServiceUtil', method: 'getOrganizationsCount', comment: 'Via OrganizationLocalServiceUtil::getOrganizationsCount'],
-                    [key: 'data_user_groups_count', className: 'com.liferay.portal.kernel.service.UserGroupLocalServiceUtil', method: 'getUserGroupsCount', comment: 'Via UserGroupLocalServiceUtil::getUserGroupsCount'],
-                    [key: 'data_roles_count', className: 'com.liferay.portal.kernel.service.RoleLocalServiceUtil', method: 'getRolesCount', comment: 'Via RoleLocalServiceUtil::getRolesCount'],
-                    [key: 'data_virtual_hosts_count', className: 'com.liferay.portal.kernel.service.VirtualHostLocalServiceUtil', method: 'getVirtualHostsCount', comment: 'Via VirtualHostLocalServiceUtil::getVirtualHostsCount'],
+                    [key: 'data_forms_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalServiceUtil', method: 'getDDMFormInstancesCount', table: 'DDMFormInstance', comment: 'Via DDMFormInstanceLocalServiceUtil::getDDMFormInstancesCount'],
+                    [key: 'data_form_records_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceRecordLocalServiceUtil', method: 'getDDMFormInstanceRecordsCount', table: 'DDMFormInstanceRecord', comment: 'Via DDMFormInstanceRecordLocalServiceUtil::getDDMFormInstanceRecordsCount'],
+                    [key: 'data_layout_page_template_structures_count', className: 'com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalServiceUtil', method: 'getLayoutPageTemplateStructuresCount', table: 'LayoutPageTemplateStructure', comment: 'Content pages / page templates / master pages structures, via LayoutPageTemplateStructureLocalServiceUtil'],
+                    [key: 'data_asset_entries_count', className: 'com.liferay.asset.kernel.service.AssetEntryLocalServiceUtil', method: 'getAssetEntriesCount', table: 'AssetEntry', comment: 'Via AssetEntryLocalServiceUtil::getAssetEntriesCount'],
+                    [key: 'data_dl_file_versions_count', className: 'com.liferay.document.library.kernel.service.DLFileVersionLocalServiceUtil', method: 'getDLFileVersionsCount', table: 'DLFileVersion', comment: 'Via DLFileVersionLocalServiceUtil::getDLFileVersionsCount'],
+                    [key: 'data_organizations_count', className: 'com.liferay.portal.kernel.service.OrganizationLocalServiceUtil', method: 'getOrganizationsCount', table: 'Organization_', comment: 'Via OrganizationLocalServiceUtil::getOrganizationsCount'],
+                    [key: 'data_user_groups_count', className: 'com.liferay.portal.kernel.service.UserGroupLocalServiceUtil', method: 'getUserGroupsCount', table: 'UserGroup', comment: 'Via UserGroupLocalServiceUtil::getUserGroupsCount'],
+                    [key: 'data_roles_count', className: 'com.liferay.portal.kernel.service.RoleLocalServiceUtil', method: 'getRolesCount', table: 'Role_', comment: 'Via RoleLocalServiceUtil::getRolesCount'],
+                    [key: 'data_virtual_hosts_count', className: 'com.liferay.portal.kernel.service.VirtualHostLocalServiceUtil', method: 'getVirtualHostsCount', table: 'VirtualHost', comment: 'Via VirtualHostLocalServiceUtil::getVirtualHostsCount'],
             ].each { check ->
                 uasGuard([check.key]) {
                     def clazz = uasClass(check.className)
                     if (clazz == null) {
                         println UASUtils.toCSVLine(check.key, '', "n/a - ${check.className} not available in this release")
                     } else {
-                        println UASUtils.toCSVLine(check.key, "${clazz."${check.method}"()}", check.comment)
+                        println UASUtils.toCSVLine(check.key, "${uasCount(check.table) { clazz."${check.method}"() }}", check.comment)
                     }
                 }
             }
