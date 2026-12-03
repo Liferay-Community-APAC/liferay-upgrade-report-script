@@ -723,7 +723,7 @@
     });
   }
   function backgroundNote() {
-    return $('background').checked ? ' ' + t('js.background_on', 'Background option on: the first run only starts the report. Click <strong>Execute</strong> again a few minutes later to get it.') : '';
+    return $('background').checked ? (LANG === 'ja' ? '' : ' ') + t('js.background_on', 'Background option on: the first run only starts the report. Click <strong>Execute</strong> again a few minutes later to get it.') : '';
   }
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
