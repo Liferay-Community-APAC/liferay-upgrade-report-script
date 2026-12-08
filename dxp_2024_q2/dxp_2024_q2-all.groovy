@@ -26,7 +26,7 @@ def UAS_RUN_IN_BACKGROUND = false
 // the @...@ tokens can in theory contain ' or ", so use a safe way to write these as Groovy String literals
 def uasMetadata = [
         projectVersion: """\
-                1.0.0
+                1.0.1
             """.trim(),
         sourceSetLabel: """\
                 Liferay DXP 2024.Q2
@@ -500,6 +500,38 @@ def uasCount(String tableName, Closure exactCounter) {
     return exactCounter()
 }
 
+// Where a module or WAR found in osgi/modules or osgi/war comes from: 'liferay' (Liferay's own; the official Docker
+// images keep Liferay's modules in osgi/modules), 'third-party' (libraries shipped with Liferay) or 'custom'.
+@groovy.transform.Field List<String> _UAS_THIRD_PARTY_PREFIXES = ['org.', 'javax.', 'jakarta.', 'biz.aQute', 'com.fasterxml',
+        'com.google', 'com.sun.', 'com.zaxxer', 'io.', 'net.', 'ch.qos', 'osgi.', 'geronimo', 'commons-', 'jaxb', 'jsoup', 'slf4j',
+        'xmlsec', 'antlr', 'jboss-']
+
+def uasArtifactOrigin(File artifact) {
+    String name = artifact.name
+    String symbolicName = ''
+    String vendor = ''
+    def jar = null
+    try {
+        jar = new java.util.jar.JarFile(artifact)
+        def attributes = jar.manifest?.mainAttributes
+        symbolicName = (attributes?.getValue('Bundle-SymbolicName') ?: '').split(';')[0].trim()
+        vendor = attributes?.getValue('Bundle-Vendor') ?: ''
+    } catch (Throwable ignored) {
+    } finally {
+        try {
+            jar?.close()
+        } catch (Throwable ignored) {
+        }
+    }
+    if (name.startsWith('com.liferay.') || symbolicName.startsWith('com.liferay.') || vendor.toLowerCase().contains('liferay')) {
+        return 'liferay'
+    }
+    if (_UAS_THIRD_PARTY_PREFIXES.any { name.startsWith(it) || symbolicName.startsWith(it) }) {
+        return 'third-party'
+    }
+    return 'custom'
+}
+
 // END included '_uas_helpers.groovy'
 
 // BEGIN included '1_infra.groovy'  
@@ -772,7 +804,15 @@ finally {
     }
 }
 
-def searchEngine = "${searchEngineInformation?.vendorString} - ${searchEngineInformation?.clientVersionString}"
+def searchServerVersion = ''
+try {
+    def searchNodeMatch = ((searchEngineInformation?.nodesString ?: '') =~ /(\d+\.\d+\.\d+)/)
+    if (searchNodeMatch.find()) {
+        searchServerVersion = searchNodeMatch.group(1)
+    }
+} catch (Throwable ignored) {
+}
+def searchEngine = "${searchEngineInformation?.vendorString} - ${searchServerVersion ?: searchEngineInformation?.clientVersionString}" + (searchServerVersion && searchServerVersion != searchEngineInformation?.clientVersionString ? " (connector ${searchEngineInformation?.clientVersionString})" : '')
 def searchEngineDetails = searchEngineInformation?.properties?.collect { "- ${it.key}: ${it.value}"}.join('\n')
 
 println("${UASUtils.toCSVLine('infra_search', searchEngine, searchEngineDetails)}")
@@ -1748,13 +1788,15 @@ customLayoutTemplatesByLang.each { lang, langLayoutTemplates ->
 
 uasGuard(['custom_code_osgi_modules_count']) {
 def customOSGiModulesDir = new File(_PROPS_VALUES_MODULE_FRAMEWORK_MODULES_DIR)
-def customOSGiModules = (customOSGiModulesDir.listFiles() ?: []).findAll { it.name.endsWith('.jar') }
+def allOSGiModuleJars = (customOSGiModulesDir.listFiles() ?: []).findAll { it.name.endsWith('.jar') }
+def osgiModuleOrigins = allOSGiModuleJars.groupBy { uasArtifactOrigin(it) }
+def customOSGiModules = osgiModuleOrigins['custom'] ?: []
 
 uasUtils.debugCSVLine 'customOSGiModulesDir', customOSGiModulesDir.absolutePath
 
 println UASUtils.toCSVLine(
         'custom_code_osgi_modules_count', customOSGiModules.size(),
-        "Counted by listing the '${customOSGiModulesDir}' directory (*.jar):\n${customOSGiModules.collect { " - ${it.name}" }.join('\n')}"
+        "Custom modules in the '${customOSGiModulesDir}' directory (*.jar), not counting ${(osgiModuleOrigins['liferay'] ?: []).size()} Liferay modules and ${(osgiModuleOrigins['third-party'] ?: []).size()} third-party libraries:\n${customOSGiModules.collect { " - ${it.name}" }.join('\n')}"
 )
 
 // Themes
@@ -3003,12 +3045,23 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
                 def searchEngineInformation = bundleContext.getService(searchReference)
                 try {
                     def vendor = searchEngineInformation.vendorString ?: ''
-                    def version = searchEngineInformation.clientVersionString ?: ''
-                    searchDetails = "${vendor} ${version}"
+                    def clientVersion = searchEngineInformation.clientVersionString ?: ''
+                    def serverVersion = ''
+                    try {
+                        def nodeMatch = ((searchEngineInformation.nodesString ?: '') =~ /(\d+\.\d+\.\d+)/)
+                        if (nodeMatch.find()) {
+                            serverVersion = nodeMatch.group(1)
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    def version = serverVersion ?: clientVersion
+                    searchDetails = "${vendor} ${version}" + (serverVersion && serverVersion != clientVersion ? " (connector ${clientVersion})" : '')
                     if (vendor.toLowerCase().contains('solr')) {
                         searchIssue = 'Solr connector: maintenance mode in 7.4; use Elasticsearch / OpenSearch'
                     } else if (version.startsWith('7.') || version.startsWith('6.')) {
                         searchIssue = "Elasticsearch ${version}: Elasticsearch 7 has reached end-of-life and is not supported from 2026.Q1; upgrade to Elasticsearch 8"
+                    } else if (clientVersion.startsWith('7.') && serverVersion.startsWith('8.')) {
+                        searchIssue = "Elasticsearch ${serverVersion} server reached through the Elasticsearch 7 connector (${clientVersion}): 2026.Q1 bundles the Elasticsearch 8 connector and certifies Elasticsearch 8.19.x"
                     }
                     if (vendor.toLowerCase().contains('sidecar') || vendor.toLowerCase().contains('embedded')) {
                         searchIssue = (searchIssue ? searchIssue + '; ' : '') + 'Sidecar / embedded Elasticsearch is not supported for production'
@@ -3043,7 +3096,7 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             def warDir = com.liferay.portal.kernel.util.PropsUtil.get('module.framework.war.dir') ?: "${liferayHome}/osgi/war"
             def customArtifacts = [moduleDir, warDir].collect { new File(it as String) }.findAll { it.isDirectory() }.collect {
                 (it.listFiles() ?: []).findAll { f -> f.name.endsWith('.jar') || f.name.endsWith('.war') }
-            }.flatten()
+            }.flatten().findAll { uasArtifactOrigin(it) == 'custom' } // skip Liferay's own modules and bundled libraries
 
             def soy = [], npmBundler = [], auiNav = [], oauth2Js = [], javaxEE = []
             customArtifacts.each { File artifact ->
@@ -3757,8 +3810,13 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             String productVersion = ''
             int major = 0
             int minor = 0
+            String metaDataUrl = ''
             try {
                 def metaData = connection.getMetaData()
+                try {
+                    metaDataUrl = metaData.getURL() ?: ''
+                } catch (Throwable ignored) {
+                }
                 product = metaData.getDatabaseProductName() ?: ''
                 productVersion = metaData.getDatabaseProductVersion() ?: ''
                 major = metaData.getDatabaseMajorVersion()
@@ -3767,7 +3825,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 dataAccess.cleanUp(connection)
             }
             String name = product.toLowerCase()
-            String jdbcUrl = prop('jdbc.default.url').toLowerCase()
+            String jdbcUrl = (prop('jdbc.default.url') + ' ' + metaDataUrl).toLowerCase()
             String detected = "${product} ${productVersion}".trim()
             String state = NOT_CERTIFIED
             if (jdbcUrl.contains('.rds.amazonaws.com') && jdbcUrl.contains('.cluster-')) {
@@ -3785,6 +3843,10 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             } else if (name.contains('postgresql')) {
                 detected = "PostgreSQL ${productVersion}"
                 state = (major in [14, 15, 16, 17]) ? CERTIFIED : ((major in [12, 13]) ? DEPRECATED : NOT_CERTIFIED)
+            } else if (name.contains('sql server') && (jdbcUrl.contains('.database.windows.net') || productVersion.toLowerCase().contains('azure'))) {
+                // Azure SQL Database always reports major version 12, whatever its engine level
+                detected = "Azure SQL Database (managed service; reports version ${productVersion})"
+                state = UNKNOWN
             } else if (name.contains('sql server')) {
                 Map<Integer, String> releases = [11: '2012', 12: '2014', 13: '2016', 14: '2017', 15: '2019', 16: '2022', 17: '2025']
                 detected = "SQL Server ${releases[major] ?: ''} (${productVersion})"
@@ -3801,7 +3863,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             status('compat_database', 'Database', state, detected,
                     'Certified: Amazon Aurora, MySQL 8.0 / 8.4, MariaDB 10.6 / 11.8, PostgreSQL 14 - 17, Oracle 19c, SQL Server 2019 / 2022, DB2 11.5. ' +
                     'Deprecated: MySQL 5.7, MariaDB 10.2 / 10.4, PostgreSQL 12 / 13, SQL Server 2017, DB2 11.1. HSQLDB is for demos only. ' +
-                    'Oracle, SQL Server and DB2 require a DXP Enterprise subscription')
+                    'Oracle, SQL Server and DB2 require a DXP Enterprise subscription. Managed cloud databases such as Azure SQL Database are listed under Cloud Services on the compatibility matrix: check them there')
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_database', '', "n/a - ${t}")
         }

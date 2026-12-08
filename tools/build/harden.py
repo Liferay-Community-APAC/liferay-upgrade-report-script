@@ -111,6 +111,30 @@ def harden(path, variant):
                   "def customOSGiModules = (customOSGiModulesDir.listFiles() ?: []).findAll { it.name.endsWith('.jar')}")
     s = guard_custom_code(s)
 
+    # 5b. custom code: count only custom modules in osgi/modules (the official Docker images keep Liferay's own there)
+    if 'osgiModuleOrigins' not in s:
+        s = re.sub(r"^([ \t]*)def customOSGiModules = \(customOSGiModulesDir\.listFiles\(\) \?: \[\]\)\.findAll \{ it\.name\.endsWith\('\.jar'\) ?\}\n",
+                   lambda m: (m.group(1) + "def allOSGiModuleJars = (customOSGiModulesDir.listFiles() ?: []).findAll { it.name.endsWith('.jar') }\n" +
+                              m.group(1) + "def osgiModuleOrigins = allOSGiModuleJars.groupBy { uasArtifactOrigin(it) }\n" +
+                              m.group(1) + "def customOSGiModules = osgiModuleOrigins['custom'] ?: []\n"), s, count=1, flags=re.M)
+        s = s.replace(""""Counted by listing the '${customOSGiModulesDir}' directory (*.jar):\\n${customOSGiModules""",
+                      """"Custom modules in the '${customOSGiModulesDir}' directory (*.jar), not counting ${(osgiModuleOrigins['liferay'] ?: []).size()} Liferay modules and ${(osgiModuleOrigins['third-party'] ?: []).size()} third-party libraries:\\n${customOSGiModules""", 1)
+
+    # 5c. infra: the search server version (the connector version can differ, e.g. the ES7 connector with an ES8 server)
+    old_search = 'def searchEngine = "${searchEngineInformation?.vendorString} - ${searchEngineInformation?.clientVersionString}"'
+    if old_search in s:
+        s = s.replace(old_search,
+                      "def searchServerVersion = ''\n"
+                      "try {\n"
+                      "    def searchNodeMatch = ((searchEngineInformation?.nodesString ?: '') =~ /(\\d+\\.\\d+\\.\\d+)/)\n"
+                      "    if (searchNodeMatch.find()) {\n"
+                      "        searchServerVersion = searchNodeMatch.group(1)\n"
+                      "    }\n"
+                      "} catch (Throwable ignored) {\n"
+                      "}\n"
+                      'def searchEngine = "${searchEngineInformation?.vendorString} - ${searchServerVersion ?: searchEngineInformation?.clientVersionString}" + '
+                      "(searchServerVersion && searchServerVersion != searchEngineInformation?.clientVersionString ? \" (connector ${searchEngineInformation?.clientVersionString})\" : '')", 1)
+
     # 6. new items (7.4 template): Objects / Segments / Commerce loaded at runtime
     if variant == '7.4':
         for cls in ['com.liferay.object.service.ObjectDefinitionLocalServiceUtil', 'com.liferay.object.service.ObjectEntryLocalServiceUtil',

@@ -131,5 +131,37 @@ def uasCount(String tableName, Closure exactCounter) {
     return exactCounter()
 }
 
+// Where a module or WAR found in osgi/modules or osgi/war comes from: 'liferay' (Liferay's own; the official Docker
+// images keep Liferay's modules in osgi/modules), 'third-party' (libraries shipped with Liferay) or 'custom'.
+@groovy.transform.Field List<String> _UAS_THIRD_PARTY_PREFIXES = ['org.', 'javax.', 'jakarta.', 'biz.aQute', 'com.fasterxml',
+        'com.google', 'com.sun.', 'com.zaxxer', 'io.', 'net.', 'ch.qos', 'osgi.', 'geronimo', 'commons-', 'jaxb', 'jsoup', 'slf4j',
+        'xmlsec', 'antlr', 'jboss-']
+
+def uasArtifactOrigin(File artifact) {
+    String name = artifact.name
+    String symbolicName = ''
+    String vendor = ''
+    def jar = null
+    try {
+        jar = new java.util.jar.JarFile(artifact)
+        def attributes = jar.manifest?.mainAttributes
+        symbolicName = (attributes?.getValue('Bundle-SymbolicName') ?: '').split(';')[0].trim()
+        vendor = attributes?.getValue('Bundle-Vendor') ?: ''
+    } catch (Throwable ignored) {
+    } finally {
+        try {
+            jar?.close()
+        } catch (Throwable ignored) {
+        }
+    }
+    if (name.startsWith('com.liferay.') || symbolicName.startsWith('com.liferay.') || vendor.toLowerCase().contains('liferay')) {
+        return 'liferay'
+    }
+    if (_UAS_THIRD_PARTY_PREFIXES.any { name.startsWith(it) || symbolicName.startsWith(it) }) {
+        return 'third-party'
+    }
+    return 'custom'
+}
+
 // END included '_uas_helpers.groovy'
 

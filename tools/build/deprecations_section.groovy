@@ -553,12 +553,23 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
                 def searchEngineInformation = bundleContext.getService(searchReference)
                 try {
                     def vendor = searchEngineInformation.vendorString ?: ''
-                    def version = searchEngineInformation.clientVersionString ?: ''
-                    searchDetails = "${vendor} ${version}"
+                    def clientVersion = searchEngineInformation.clientVersionString ?: ''
+                    def serverVersion = ''
+                    try {
+                        def nodeMatch = ((searchEngineInformation.nodesString ?: '') =~ /(\d+\.\d+\.\d+)/)
+                        if (nodeMatch.find()) {
+                            serverVersion = nodeMatch.group(1)
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    def version = serverVersion ?: clientVersion
+                    searchDetails = "${vendor} ${version}" + (serverVersion && serverVersion != clientVersion ? " (connector ${clientVersion})" : '')
                     if (vendor.toLowerCase().contains('solr')) {
                         searchIssue = 'Solr connector: maintenance mode in 7.4; use Elasticsearch / OpenSearch'
                     } else if (version.startsWith('7.') || version.startsWith('6.')) {
                         searchIssue = "Elasticsearch ${version}: Elasticsearch 7 has reached end-of-life and is not supported from 2026.Q1; upgrade to Elasticsearch 8"
+                    } else if (clientVersion.startsWith('7.') && serverVersion.startsWith('8.')) {
+                        searchIssue = "Elasticsearch ${serverVersion} server reached through the Elasticsearch 7 connector (${clientVersion}): 2026.Q1 bundles the Elasticsearch 8 connector and certifies Elasticsearch 8.19.x"
                     }
                     if (vendor.toLowerCase().contains('sidecar') || vendor.toLowerCase().contains('embedded')) {
                         searchIssue = (searchIssue ? searchIssue + '; ' : '') + 'Sidecar / embedded Elasticsearch is not supported for production'
@@ -593,7 +604,7 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             def warDir = com.liferay.portal.kernel.util.PropsUtil.get('module.framework.war.dir') ?: "${liferayHome}/osgi/war"
             def customArtifacts = [moduleDir, warDir].collect { new File(it as String) }.findAll { it.isDirectory() }.collect {
                 (it.listFiles() ?: []).findAll { f -> f.name.endsWith('.jar') || f.name.endsWith('.war') }
-            }.flatten()
+            }.flatten().findAll { uasArtifactOrigin(it) == 'custom' } // skip Liferay's own modules and bundled libraries
 
             def soy = [], npmBundler = [], auiNav = [], oauth2Js = [], javaxEE = []
             customArtifacts.each { File artifact ->

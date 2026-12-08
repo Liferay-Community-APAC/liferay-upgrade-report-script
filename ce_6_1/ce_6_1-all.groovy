@@ -27,7 +27,7 @@ def UAS_RUN_IN_BACKGROUND = false
 // the @...@ tokens can in theory contain ' or ", so use a safe way to write these as Groovy String literals
 def uasMetadata = [
         projectVersion: """\
-                1.0.0
+                1.0.1
             """.trim(),
         sourceSetLabel: """\
                 Liferay Portal EE 6.1
@@ -1405,8 +1405,13 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             String productVersion = ''
             int major = 0
             int minor = 0
+            String metaDataUrl = ''
             try {
                 def metaData = connection.getMetaData()
+                try {
+                    metaDataUrl = metaData.getURL() ?: ''
+                } catch (Throwable ignored) {
+                }
                 product = metaData.getDatabaseProductName() ?: ''
                 productVersion = metaData.getDatabaseProductVersion() ?: ''
                 major = metaData.getDatabaseMajorVersion()
@@ -1415,7 +1420,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 dataAccess.cleanUp(connection)
             }
             String name = product.toLowerCase()
-            String jdbcUrl = prop('jdbc.default.url').toLowerCase()
+            String jdbcUrl = (prop('jdbc.default.url') + ' ' + metaDataUrl).toLowerCase()
             String detected = "${product} ${productVersion}".trim()
             String state = NOT_CERTIFIED
             if (jdbcUrl.contains('.rds.amazonaws.com') && jdbcUrl.contains('.cluster-')) {
@@ -1433,6 +1438,10 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             } else if (name.contains('postgresql')) {
                 detected = "PostgreSQL ${productVersion}"
                 state = (major in [14, 15, 16, 17]) ? CERTIFIED : ((major in [12, 13]) ? DEPRECATED : NOT_CERTIFIED)
+            } else if (name.contains('sql server') && (jdbcUrl.contains('.database.windows.net') || productVersion.toLowerCase().contains('azure'))) {
+                // Azure SQL Database always reports major version 12, whatever its engine level
+                detected = "Azure SQL Database (managed service; reports version ${productVersion})"
+                state = UNKNOWN
             } else if (name.contains('sql server')) {
                 Map<Integer, String> releases = [11: '2012', 12: '2014', 13: '2016', 14: '2017', 15: '2019', 16: '2022', 17: '2025']
                 detected = "SQL Server ${releases[major] ?: ''} (${productVersion})"
@@ -1449,7 +1458,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             status('compat_database', 'Database', state, detected,
                     'Certified: Amazon Aurora, MySQL 8.0 / 8.4, MariaDB 10.6 / 11.8, PostgreSQL 14 - 17, Oracle 19c, SQL Server 2019 / 2022, DB2 11.5. ' +
                     'Deprecated: MySQL 5.7, MariaDB 10.2 / 10.4, PostgreSQL 12 / 13, SQL Server 2017, DB2 11.1. HSQLDB is for demos only. ' +
-                    'Oracle, SQL Server and DB2 require a DXP Enterprise subscription')
+                    'Oracle, SQL Server and DB2 require a DXP Enterprise subscription. Managed cloud databases such as Azure SQL Database are listed under Cloud Services on the compatibility matrix: check them there')
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_database', '', "n/a - ${t}")
         }

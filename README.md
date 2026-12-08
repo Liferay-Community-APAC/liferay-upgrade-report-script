@@ -310,6 +310,9 @@ Each script only checks what exists in its Liferay version, so older versions pr
   - Documents and Media: `data_dl_total_size_bytes`, `data_dl_all_versions_size_bytes` (approximate file store
     size to migrate), `data_dl_files_by_mime_type`
   - Marketplace apps: `custom_code_marketplace_apps_count` (`.lpkg` files not provided by Liferay)
+  - Custom modules: `custom_code_osgi_modules_count` and the custom code checks (`deprecation_custom_*`) count only
+    custom modules: Liferay's own modules (which the official Docker images keep in `osgi/modules`) and the third-party
+    libraries shipped with Liferay are left out, and the description says how many
   - Scripts outside of modules: `custom_code_workflow_scripts_count` (Groovy / JavaScript / Java scripts in workflow
     definitions), `custom_code_scheduled_jobs_count` (scheduled jobs not provided by Liferay),
     `custom_code_dispatch_triggers_count` (Dispatch triggers, e.g. Groovy scripts)
