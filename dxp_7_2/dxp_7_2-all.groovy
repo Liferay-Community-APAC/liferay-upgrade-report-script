@@ -2859,7 +2859,7 @@ def invoke__1_hosting_groovy(Map<String, Object> uasContext) {
 // BEGIN included '1_compatibility.groovy'
 // Support lifecycle of the running version, and the running stack (JDK, application server, database, operating
 // system, search engine, editor) compared with the Liferay DXP compatibility matrix of the current upgrade targets
-// (2026.Q1 LTS and 2026.Q3), plus breaking changes of recent releases that can be detected in the installation.
+// (2026.Q1 LTS and 2026.Q4), plus breaking changes of recent releases that can be detected in the installation.
 // Sources: the public Liferay end of service life dates, compatibility matrices and release breaking changes.
 // Read-only, no network calls. Works on Liferay 6.1 and later.
 
@@ -2867,7 +2867,7 @@ def invoke__1_hosting_groovy(Map<String, Object> uasContext) {
 def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
 
     try {
-        def TARGET = '2026.Q1 LTS / 2026.Q3'
+        def TARGET = '2026.Q1 LTS / 2026.Q4'
         def CERTIFIED = 'certified'
         def DEPRECATED = 'deprecated'
         def NOT_CERTIFIED = 'not certified'
@@ -2925,6 +2925,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
 
         // First ship date, end of Premium Support, end of life (public Liferay end of service life dates)
         Map<String, List<String>> lifecycle = [
+                '2026.Q4': ['2026-11-11', '2027-11-10', '2027-11-10'],
                 '2026.Q3': ['2026-08-19', '2027-08-18', '2027-08-18'],
                 '2026.Q2': ['2026-05-13', '2027-05-12', '2027-05-12'],
                 '2026.Q1': ['2026-03-18', '2029-03-17', '2031-03-17'],
@@ -2987,9 +2988,9 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
         }
 
         println UASUtils.toCSVLine('compat_target_release', TARGET,
-                'The compat_* lines compare this installation with the Liferay DXP compatibility matrix of 2026.Q1 LTS and 2026.Q3 ' +
-                '(same certified application servers, databases, operating systems, JDK and search engines). "deprecated" means ' +
-                'still certified but planned for removal; "not certified" means it must change before or during the upgrade.')
+                'The compat_* lines compare this installation with the Liferay DXP compatibility matrices of 2026.Q1 LTS and 2026.Q4. ' +
+                '"certified" means certified for 2026.Q4; "deprecated" means deprecated in 2026.Q4, or still certified for 2026.Q1 LTS ' +
+                'but no longer for 2026.Q4; "not certified" means it must change before or during the upgrade.')
 
         // ---- 2. JDK -------------------------------------------------------------------------------------------------
         try {
@@ -2997,7 +2998,8 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             def javaMajor = javaSpec.startsWith('1.') ? javaSpec.substring(2) : javaSpec
             String state = javaMajor == '21' ? CERTIFIED : (javaMajor == '17' ? DEPRECATED : NOT_CERTIFIED)
             status('compat_jdk', 'JDK', state, "Java ${System.getProperty('java.version')} (${System.getProperty('java.vendor')})",
-                    'Certified: JDK 21; JDK 17 is deprecated. All Java TCK compliant builds of these versions are certified.')
+                    'Certified: JDK 21. JDK 17 is deprecated in 2026.Q1 LTS and no longer supported from 2026.Q4 (JDK 21 is required). ' +
+                    'All Java TCK compliant builds of these versions are certified.')
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_jdk', '', "n/a - ${t}")
         }
@@ -3074,21 +3076,23 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 def m = (productVersion =~ /(?:5\.5\.5-)?(\d+)\.(\d+)/)
                 String v = m.find() ? "${m.group(1)}.${m.group(2)}" : "${major}.${minor}"
                 detected = "MariaDB ${v}"
-                state = (v in ['10.6', '11.8']) ? CERTIFIED : ((v in ['10.2', '10.4']) ? DEPRECATED : NOT_CERTIFIED)
+                state = v == '11.8' ? CERTIFIED : ((v in ['10.2', '10.4', '10.6']) ? DEPRECATED : NOT_CERTIFIED)
             } else if (name.contains('mysql')) {
                 String v = "${major}.${minor}"
                 detected = "MySQL ${productVersion}"
-                state = (v in ['8.0', '8.4']) ? CERTIFIED : (v == '5.7' ? DEPRECATED : NOT_CERTIFIED)
+                state = (v in ['8.0', '8.4', '9.7']) ? CERTIFIED : (v == '5.7' ? DEPRECATED : NOT_CERTIFIED)
             } else if (name.contains('postgresql')) {
                 detected = "PostgreSQL ${productVersion}"
-                state = (major in [14, 15, 16, 17]) ? CERTIFIED : ((major in [12, 13]) ? DEPRECATED : NOT_CERTIFIED)
+                state = (major in [15, 16, 17, 18]) ? CERTIFIED : ((major in [12, 13, 14]) ? DEPRECATED : NOT_CERTIFIED)
             } else if (name.contains('sql server')) {
                 Map<Integer, String> releases = [11: '2012', 12: '2014', 13: '2016', 14: '2017', 15: '2019', 16: '2022', 17: '2025']
                 detected = "SQL Server ${releases[major] ?: ''} (${productVersion})"
-                state = (major in [15, 16]) ? CERTIFIED : (major == 14 ? DEPRECATED : NOT_CERTIFIED)
+                state = (major in [16, 17]) ? CERTIFIED : ((major in [14, 15]) ? DEPRECATED : NOT_CERTIFIED)
             } else if (name.contains('oracle')) {
-                detected = "Oracle Database ${major}.${minor}"
-                state = major == 19 ? CERTIFIED : NOT_CERTIFIED
+                // Oracle AI Database 26ai reports version 23.26 (23.x releases before 23.26 are 23ai)
+                boolean oracle26 = major == 26 || (major == 23 && minor >= 26)
+                detected = "Oracle Database ${major}.${minor}${oracle26 ? ' (26ai)' : ''}"
+                state = (major == 19 || oracle26) ? CERTIFIED : NOT_CERTIFIED
             } else if (name.contains('db2')) {
                 detected = "IBM DB2 ${major}.${minor}"
                 state = (major == 11 && minor == 5) ? CERTIFIED : ((major == 11 && minor == 1) ? DEPRECATED : NOT_CERTIFIED)
@@ -3096,8 +3100,9 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 detected = "HSQLDB ${productVersion} (embedded demo database)"
             }
             status('compat_database', 'Database', state, detected,
-                    'Certified: Amazon Aurora, MySQL 8.0 / 8.4, MariaDB 10.6 / 11.8, PostgreSQL 14 - 17, Oracle 19c, SQL Server 2019 / 2022, DB2 11.5. ' +
-                    'Deprecated: MySQL 5.7, MariaDB 10.2 / 10.4, PostgreSQL 12 / 13, SQL Server 2017, DB2 11.1. HSQLDB is for demos only. ' +
+                    'Certified: Amazon Aurora, MySQL 8.0 / 8.4 / 9.7, MariaDB 11.8, PostgreSQL 15 - 18, Oracle 19c / 26ai, SQL Server 2022 / 2025, DB2 11.5. ' +
+                    'Deprecated in 2026.Q4: MariaDB 10.6, PostgreSQL 14, SQL Server 2019. Certified for 2026.Q1 LTS only (deprecated, not supported ' +
+                    'from 2026.Q4): MySQL 5.7, MariaDB 10.2 / 10.4, PostgreSQL 12 / 13, SQL Server 2017, DB2 11.1. HSQLDB is for demos only. ' +
                     'Oracle, SQL Server and DB2 require a DXP Enterprise subscription')
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_database', '', "n/a - ${t}")
@@ -3122,15 +3127,15 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 detected = value('PRETTY_NAME') ?: "${id} ${versionId}"
                 Map<String, Map<String, List<String>>> matrix = [
                         alpine: [certified: ['3'], deprecated: []],
-                        amzn  : [certified: ['2', '2023'], deprecated: []],
+                        amzn  : [certified: ['2023'], deprecated: ['2']],
                         centos: [certified: [], deprecated: ['7', '8']],
-                        debian: [certified: ['12'], deprecated: ['10', '11']],
+                        debian: [certified: ['13'], deprecated: ['10', '11', '12']],
                         fedora: [certified: ['*'], deprecated: []],
-                        ol    : [certified: ['8', '9'], deprecated: ['7']],
+                        ol    : [certified: ['8', '9', '10'], deprecated: ['7']],
                         rhel  : [certified: ['8', '9', '10'], deprecated: ['7']],
                         rocky : [certified: ['9'], deprecated: []],
                         sles  : [certified: ['15'], deprecated: ['12']],
-                        ubuntu: [certified: ['22.04'], deprecated: ['18.04', '20.04']]]
+                        ubuntu: [certified: ['22.04', '24.04', '26.04'], deprecated: ['18.04', '20.04']]]
                 def entry = matrix[id]
                 String key = id == 'ubuntu' ? versionId : major
                 if (entry != null) {
@@ -3142,7 +3147,8 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                     state = CERTIFIED
                 }
             } else if (osName.toLowerCase().contains('windows')) {
-                state = (osName =~ /Windows Server (2016|2019|2022)/).find() ? CERTIFIED : NOT_CERTIFIED
+                state = (osName =~ /Windows Server (2022|2025)/).find() ? CERTIFIED :
+                        ((osName =~ /Windows Server (2016|2019)/).find() ? DEPRECATED : NOT_CERTIFIED)
             } else if (osName.toLowerCase().contains('aix')) {
                 state = osVersion.startsWith('7.2') ? CERTIFIED : NOT_CERTIFIED
             } else if (osName.toLowerCase().contains('sunos')) {
@@ -3150,9 +3156,10 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 state = osVersion.startsWith('5.11') ? CERTIFIED : NOT_CERTIFIED
             }
             status('compat_os', 'Operating system', state, detected,
-                    'Certified: Alpine 3.x, Amazon Linux 2 / 2023, Debian 12, Fedora, IBM AIX 7.2, Oracle Linux 8 / 9, Oracle Solaris 11, ' +
-                    'RHEL 8 / 9 / 10, Rocky Linux 9, SUSE 15, Ubuntu 22.04, Windows Server 2016 / 2019 / 2022. Deprecated: CentOS 7 / 8, ' +
-                    'Debian 10 / 11, Oracle Linux 7, RHEL 7, SUSE 12, Ubuntu 18.04 / 20.04. Containers are fine when the components are certified')
+                    'Certified: Alpine 3.x, Amazon Linux 2023, Debian 13, Fedora, IBM AIX 7.2, Oracle Linux 8 / 9 / 10, Oracle Solaris 11, ' +
+                    'RHEL 8 / 9 / 10, Rocky Linux 9, SUSE 15, Ubuntu 22.04 / 24.04 / 26.04, Windows Server 2022 / 2025. Deprecated in 2026.Q4: ' +
+                    'Amazon Linux 2, Debian 12, Windows Server 2016 / 2019. Certified for 2026.Q1 LTS only (deprecated, not supported from 2026.Q4): ' +
+                    'CentOS 7 / 8, Debian 10 / 11, Oracle Linux 7, RHEL 7, SUSE 12, Ubuntu 18.04 / 20.04. Containers are fine when the components are certified')
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_os', '', "n/a - ${t}")
         }
@@ -3191,7 +3198,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                     } else if (lowerVendor.contains('opensearch')) {
                         state = v.startsWith('2.19') ? CERTIFIED : NOT_CERTIFIED
                     } else if (v) {
-                        state = v.startsWith('8.19') ? CERTIFIED : NOT_CERTIFIED
+                        state = (v.startsWith('8.19') || v.startsWith('9.5')) ? CERTIFIED : NOT_CERTIFIED
                     }
                     if (lowerVendor.contains('sidecar') || lowerVendor.contains('embedded')) {
                         detected += ' (sidecar / embedded: not for production)'
@@ -3202,7 +3209,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 }
             }
             status('compat_search_engine', 'Search engine', state, detected,
-                    'Certified: Elasticsearch 8.19.x (connector bundled) and OpenSearch 2.19.x (connector on Liferay Marketplace). ' +
+                    'Certified: Elasticsearch 8.19.x and 9.5.x (through the bundled connector) and OpenSearch 2.19.x (connector on Liferay Marketplace). ' +
                     'Elasticsearch 7 reached end of life on 2026-01-15 and is not supported from 2026.Q1: upgrade the Elastic stack to 8.19 before upgrading Liferay. ' +
                     'Solr and the sidecar / embedded Elasticsearch are not supported for production')
         } catch (Throwable t) {

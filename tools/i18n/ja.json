@@ -6,6 +6,7 @@
  "03f93120": "<a class=\"prev\" href=\"#phase-assessment\">← アセスメント</a><a class=\"next\" href=\"#phase-upgrade\">次へ: コアソリューションのアップグレード →</a>",
  "257d1ad0": "<label for=\"background\">バックグラウンドで実行（タイムアウトエラーで終了する場合）</label> <span class=\"hint\">大規模な環境では、Liferay の前にあるプロキシやロードバランサーがタイムアウトエラーで実行を中断することがあります。このオプションを使うと、1 回目の実行ではサーバー上でレポートの作成を開始するだけです。数分後に同じスクリプトで再度 <strong>Execute</strong> をクリックすると、進行状況、または完了していればレポートが表示されます。クラスター環境では、2 回とも同じノードで実行してください。</span>",
  "4565ca19": "<strong>Execute</strong> をクリックし、ページが再読み込みされるまでお待ちください。大規模な環境では数分かかる場合があります。再度クリックしないでください。タイムアウトエラーで終了する場合は、上の<strong>バックグラウンドで実行</strong>をオンにし、スクリプトをもう一度コピーして実行してください。",
+ "610972ff": "Script タブに <strong>Text Verification</strong> フィールド付きの画像が表示される場合（最近の Liferay DXP パッチ）は、画像の文字を入力してください。<strong>Execute</strong> をクリックするたびに入力が必要です。",
  "9b51d259": "スクリプトとドキュメント: <a href=\"https://github.com/Liferay-Community-APAC/liferay-upgrade-report-script\" rel=\"noopener\">github.com/Liferay-Community-APAC/liferay-upgrade-report-script</a>",
  "05dbc7df": "<a class=\"np team-why\" href=\"#why\">アップグレードする理由</a> <a class=\"np team-cs\" href=\"#phase-assessment\"><b>1</b> アセスメント</a> <a class=\"np team-cs\" href=\"#phase-preparation\"><b>2</b> 準備</a> <a class=\"np team-up\" href=\"#phase-upgrade\"><b>3</b> コアアップグレード</a> <a class=\"np team-up\" href=\"#phase-validation\"><b>4</b> 検証</a> <a class=\"np team-sup\" href=\"#phase-golive\"><b>5</b> 本番稼働</a>",
  "065f10ac": "ステップ 6",

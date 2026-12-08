@@ -117,6 +117,7 @@ content).
 | Liferay DXP 2026.Q1 LTS | `dxp_2026_q1/dxp_2026_q1-all.groovy` |
 | Liferay DXP 2026.Q2 | `dxp_2026_q2/dxp_2026_q2-all.groovy` |
 | Liferay DXP 2026.Q3 | `dxp_2026_q3/dxp_2026_q3-all.groovy` |
+| Liferay DXP 2026.Q4 | `dxp_2026_q4/dxp_2026_q4-all.groovy` |
 
 A Quarterly Release script works for every patch of that quarter (for example `dxp_2025_q1` for 2025.Q1.0 to
 2025.Q1.x).
@@ -140,8 +141,11 @@ A Quarterly Release script works for every patch of that quarter (for example `d
      few minutes, then click **Execute** again with the same script: it shows the progress or, once it is
      finished, the full report. In a cluster, run it on the same node both times. Nothing is written to the
      database or to files; the report is kept in memory until you get it.
-4. Click **Execute** and wait until the page reloads. Don't click again or close the page while it runs.
-5. The result appears in the **Output** box below the script. It starts with `"Key", "Value", "Description"` and
+4. If the Script tab shows an image with a **Text Verification** field (recent Liferay DXP patches, for example
+   2026.Q1.15, 2026.Q3.10 and 2026.Q4.1), type the characters from the image into it. It is asked each time you
+   click **Execute**, including the second run of the background option.
+5. Click **Execute** and wait until the page reloads. Don't click again or close the page while it runs.
+6. The result appears in the **Output** box below the script. It starts with `"Key", "Value", "Description"` and
    ends with lines starting with `"uas_`.
 
 Before you run it, make sure you identified your version in Step 0: a script for another version can fail or
@@ -289,7 +293,7 @@ All scripts print CSV lines: `"Key", "Value", "Description"`.
 - **Support lifecycle and compatibility** (all scripts, 6.1 and later): `compat_support_phase` shows whether the
   running release is in Premium Support, Limited Support or at end of life, with its first ship date, end of Premium
   Support and end of life (Community Edition: no Liferay support). The running stack is then compared with the
-  Liferay DXP compatibility matrix of the upgrade targets 2026.Q1 LTS and 2026.Q3, each line with the value
+  Liferay DXP compatibility matrix of the upgrade targets 2026.Q1 LTS and 2026.Q4, each line with the value
   `certified`, `deprecated` or `not certified`: `compat_jdk`, `compat_app_server`, `compat_database`, `compat_os`,
   `compat_search_engine` (server version where available) and `compat_wysiwyg_editor`. Breaking changes of recent
   releases that can be detected: `compat_breaking_moved_properties_count` (portal properties moved to System /

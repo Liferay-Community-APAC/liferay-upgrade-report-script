@@ -384,6 +384,7 @@
           <li data-i18n="79c24c56">Sign in to your <strong>UAT</strong> environment as an administrator.</li>
           <li data-i18n="796c6005">Open <span id="consolePath">Server Administration (see step 0)</span> and select the <strong>Script</strong> tab.</li>
           <li data-i18n="b9781eba">Set <strong>Language</strong> to <strong>Groovy</strong>, delete the sample code and paste the script.</li>
+          <li data-i18n="610972ff">If the Script tab shows an image with a <strong>Text Verification</strong> field (recent Liferay DXP patches), type the characters from the image into it. It is asked each time you click <strong>Execute</strong>.</li>
           <li data-i18n="4565ca19">Click <strong>Execute</strong> and wait until the page reloads. On large installations this can take a few minutes; don't click again. If it ends with a time-out error, switch on <strong>Run in the background</strong> above, copy the script again and run it.</li>
           <li data-i18n="6361fa07">The result appears in the <strong>Output</strong> box. It starts with <code>"Key", "Value", "Description"</code> and ends with lines starting with <code>"uas_</code>.</li>
         </ol>
@@ -594,7 +595,7 @@
   [2026, 2025, 2024, 2023].forEach(function (year) {
     [4, 3, 2, 1].forEach(function (q) {
       var name = year + '.Q' + q;
-      if (name < '2023.Q3' || name > '2026.Q3') return;
+      if (name < '2023.Q3' || name > '2026.Q4') return;
       groups[3].items.push(['dxp_' + year + '_q' + q, 'Liferay DXP ' + name + (LTS.indexOf(name) >= 0 ? ' LTS' : ''), '7.4']);
     });
   });

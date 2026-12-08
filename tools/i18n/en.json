@@ -39,6 +39,7 @@
  "53f56e33": "Phase 5",
  "57fbc4f3": "<strong>Windows:</strong> open <strong>Notepad</strong>, paste, then <strong>File &gt; Save As</strong> and choose <em>Text Documents (*.txt)</em>.<br> <strong>Mac:</strong> open <strong>TextEdit</strong>, choose <strong>Format &gt; Make Plain Text</strong>, paste, then <strong>File &gt; Save</strong>.",
  "59f0cfd4": "<a class=\"learn\" href=\"https://learn.liferay.com/w/dxp/self-hosted-installation-and-upgrades/upgrading-liferay/deprecations-and-breaking-changes-reference\" target=\"_blank\" rel=\"noopener\">Deprecations and breaking changes by release (Liferay Learn)</a>",
+ "610972ff": "If the Script tab shows an image with a <strong>Text Verification</strong> field (recent Liferay DXP patches), type the characters from the image into it. It is asked each time you click <strong>Execute</strong>.",
  "615a6314": "Use a subject such as <em>Upgrade assessment report – &lt;company&gt;</em>.",
  "6361fa07": "The result appears in the <strong>Output</strong> box. It starts with <code>\"Key\", \"Value\", \"Description\"</code> and ends with lines starting with <code>\"uas_</code>.",
  "6499f922": "Copy the read-only version check script: <button type=\"button\" id=\"copyIdentify\">Copy version check</button>",
