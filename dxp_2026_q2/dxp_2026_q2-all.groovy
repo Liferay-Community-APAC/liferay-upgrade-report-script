@@ -14,6 +14,15 @@ def DEFAULT_DATE_FORMAT = "yyyy-MM-dd HH.mm.ss.SSSSS Z"
 def UAS_MASK_PRIVATE_DATA = false
 // ---------------------------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------------------------
+// BACKGROUND OPTION
+// Set to true if running the script ends with a time-out error. On large installations the run can take longer
+// than a proxy or load balancer in front of Liferay allows for one request. The report then runs in the background
+// on this server: run the script again (with this option still true) after a few minutes to see the progress and,
+// once it is finished, the report. In a cluster, run it on the same node both times.
+def UAS_RUN_IN_BACKGROUND = false
+// ---------------------------------------------------------------------------------------------------------------
+
 // the @...@ tokens can in theory contain ' or ", so use a safe way to write these as Groovy String literals
 def uasMetadata = [
         projectVersion: """\
@@ -456,6 +465,39 @@ def uasTimed(Map<String, Object> timings, String name, Closure body) {
     } finally {
         timings[name] = System.currentTimeMillis() - start
     }
+}
+
+// - uasCount: counts the rows of a whole table. Exact (the given counter) for tables with fewer than
+//   UAS_EXACT_COUNT_LIMIT rows according to the database statistics, or when there are no statistics; for bigger
+//   tables the statistics estimate is used, so that tables with tens of millions of rows cannot make the run time
+//   out. The estimated counts are listed in data_tables_estimated_count.
+
+@groovy.transform.Field long UAS_EXACT_COUNT_LIMIT = 1000000L
+@groovy.transform.Field Map<String, Long> _uasRowEstimates = null
+@groovy.transform.Field Map<String, Long> _uasEstimatedCounts = [:]
+
+def uasRowEstimates() {
+    if (_uasRowEstimates == null) {
+        def connection = null
+        try {
+            connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+            _uasRowEstimates = uasQueryRowEstimates(connection)
+        } catch (Throwable ignored) {
+            _uasRowEstimates = [:]
+        } finally {
+            com.liferay.portal.kernel.dao.jdbc.DataAccess.cleanUp(connection)
+        }
+    }
+    return _uasRowEstimates
+}
+
+def uasCount(String tableName, Closure exactCounter) {
+    Long estimate = uasRowEstimates()[tableName.toLowerCase()]
+    if (estimate != null && estimate >= UAS_EXACT_COUNT_LIMIT) {
+        _uasEstimatedCounts[tableName] = estimate
+        return estimate
+    }
+    return exactCounter()
 }
 
 // END included '_uas_helpers.groovy'
@@ -999,11 +1041,11 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
         if (variant == '7.4') {
             println UASUtils.toCSVLine("data_ddm_contents_count", "", "n/a (deprecated in 7.4+)")
             uasGuard(['data_ddm_fields_count']) {
-                println UASUtils.toCSVLine("data_ddm_fields_count", "${uasClass('com.liferay.dynamic.data.mapping.service.DDMFieldLocalServiceUtil').getDDMFieldsCount()}", "")
+                println UASUtils.toCSVLine("data_ddm_fields_count", "${uasCount('DDMField') { uasClass('com.liferay.dynamic.data.mapping.service.DDMFieldLocalServiceUtil').getDDMFieldsCount() }}", "")
             }
         } else {
             uasGuard(['data_ddm_contents_count']) {
-                println UASUtils.toCSVLine("data_ddm_contents_count", "${uasClass('com.liferay.dynamic.data.mapping.service.DDMContentLocalServiceUtil').getDDMContentsCount()}", "") // this question keys is not present in 7.4 script
+                println UASUtils.toCSVLine("data_ddm_contents_count", "${uasCount('DDMContent') { uasClass('com.liferay.dynamic.data.mapping.service.DDMContentLocalServiceUtil').getDDMContentsCount() }}", "") // this question keys is not present in 7.4 script
             }
         }
         uasGuard(['data_ddm_structures_count']) {
@@ -1013,7 +1055,7 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine("data_ddm_templates_count", "${DDMTemplateLocalServiceUtil.getDDMTemplatesCount()}", "")
         }
         uasGuard(['data_dl_files_count']) {
-            println UASUtils.toCSVLine("data_dl_files_count", "${DLFileEntryLocalServiceUtil.getDLFileEntriesCount()}", "")
+            println UASUtils.toCSVLine("data_dl_files_count", "${uasCount('DLFileEntry') { DLFileEntryLocalServiceUtil.getDLFileEntriesCount() }}", "")
         }
         if (variant != '7.0') {
             uasGuard(['data_fragments_count']) {
@@ -1021,13 +1063,13 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
             }
         }
         uasGuard(['data_journal_articles_count']) {
-            println UASUtils.toCSVLine("data_journal_articles_count", "${JournalArticleLocalServiceUtil.getJournalArticlesCount()}", "")
+            println UASUtils.toCSVLine("data_journal_articles_count", "${uasCount('JournalArticle') { JournalArticleLocalServiceUtil.getJournalArticlesCount() }}", "")
         }
         uasGuard(['data_layouts_count']) {
-            println UASUtils.toCSVLine("data_layouts_count", "${countOf('layouts') { LayoutLocalServiceUtil.getLayoutsCount() }}", "")
+            println UASUtils.toCSVLine("data_layouts_count", "${countOf('layouts') { uasCount('Layout') { LayoutLocalServiceUtil.getLayoutsCount() } }}", "")
         }
         uasGuard(['data_layouts_friendly_url_count']) {
-            println UASUtils.toCSVLine("data_layouts_friendly_url_count", "${LayoutFriendlyURLLocalServiceUtil.getLayoutFriendlyURLsCount()}", "")
+            println UASUtils.toCSVLine("data_layouts_friendly_url_count", "${uasCount('LayoutFriendlyURL') { LayoutFriendlyURLLocalServiceUtil.getLayoutFriendlyURLsCount() }}", "")
         }
         if (variant != '7.0') {
             uasGuard(['data_page_templates_count']) {
@@ -1049,8 +1091,8 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
         println UASUtils.toCSVLine("data_user_private_pages_enabled", "${com.liferay.portal.kernel.util.PropsUtil.get('layout.user.private.layouts.enabled')}", "")
         println UASUtils.toCSVLine("data_user_public_pages_enabled", "${com.liferay.portal.kernel.util.PropsUtil.get('layout.user.public.layouts.enabled')}", "")
         uasGuard(['data_users_count', 'data_users_layouts_count', 'data_custom_layouts_count']) {
-            def usersCount = countOf('users') { UserLocalServiceUtil.getUsersCount() }
-            def layoutsCount = countOf('layouts') { LayoutLocalServiceUtil.getLayoutsCount() }
+            def usersCount = countOf('users') { uasCount('User_') { UserLocalServiceUtil.getUsersCount() } }
+            def layoutsCount = countOf('layouts') { uasCount('Layout') { LayoutLocalServiceUtil.getLayoutsCount() } }
             println UASUtils.toCSVLine("data_users_count", "${usersCount}", "")
 
             if (layoutsCount > usersCount) {
@@ -1210,22 +1252,22 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
         if (variant == '7.4') {
             // Additional 7.4 / Quarterly Release data points
             [
-                    [key: 'data_forms_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalServiceUtil', method: 'getDDMFormInstancesCount', comment: 'Via DDMFormInstanceLocalServiceUtil::getDDMFormInstancesCount'],
-                    [key: 'data_form_records_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceRecordLocalServiceUtil', method: 'getDDMFormInstanceRecordsCount', comment: 'Via DDMFormInstanceRecordLocalServiceUtil::getDDMFormInstanceRecordsCount'],
-                    [key: 'data_layout_page_template_structures_count', className: 'com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalServiceUtil', method: 'getLayoutPageTemplateStructuresCount', comment: 'Content pages / page templates / master pages structures, via LayoutPageTemplateStructureLocalServiceUtil'],
-                    [key: 'data_asset_entries_count', className: 'com.liferay.asset.kernel.service.AssetEntryLocalServiceUtil', method: 'getAssetEntriesCount', comment: 'Via AssetEntryLocalServiceUtil::getAssetEntriesCount'],
-                    [key: 'data_dl_file_versions_count', className: 'com.liferay.document.library.kernel.service.DLFileVersionLocalServiceUtil', method: 'getDLFileVersionsCount', comment: 'Via DLFileVersionLocalServiceUtil::getDLFileVersionsCount'],
-                    [key: 'data_organizations_count', className: 'com.liferay.portal.kernel.service.OrganizationLocalServiceUtil', method: 'getOrganizationsCount', comment: 'Via OrganizationLocalServiceUtil::getOrganizationsCount'],
-                    [key: 'data_user_groups_count', className: 'com.liferay.portal.kernel.service.UserGroupLocalServiceUtil', method: 'getUserGroupsCount', comment: 'Via UserGroupLocalServiceUtil::getUserGroupsCount'],
-                    [key: 'data_roles_count', className: 'com.liferay.portal.kernel.service.RoleLocalServiceUtil', method: 'getRolesCount', comment: 'Via RoleLocalServiceUtil::getRolesCount'],
-                    [key: 'data_virtual_hosts_count', className: 'com.liferay.portal.kernel.service.VirtualHostLocalServiceUtil', method: 'getVirtualHostsCount', comment: 'Via VirtualHostLocalServiceUtil::getVirtualHostsCount'],
+                    [key: 'data_forms_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalServiceUtil', method: 'getDDMFormInstancesCount', table: 'DDMFormInstance', comment: 'Via DDMFormInstanceLocalServiceUtil::getDDMFormInstancesCount'],
+                    [key: 'data_form_records_count', className: 'com.liferay.dynamic.data.mapping.service.DDMFormInstanceRecordLocalServiceUtil', method: 'getDDMFormInstanceRecordsCount', table: 'DDMFormInstanceRecord', comment: 'Via DDMFormInstanceRecordLocalServiceUtil::getDDMFormInstanceRecordsCount'],
+                    [key: 'data_layout_page_template_structures_count', className: 'com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalServiceUtil', method: 'getLayoutPageTemplateStructuresCount', table: 'LayoutPageTemplateStructure', comment: 'Content pages / page templates / master pages structures, via LayoutPageTemplateStructureLocalServiceUtil'],
+                    [key: 'data_asset_entries_count', className: 'com.liferay.asset.kernel.service.AssetEntryLocalServiceUtil', method: 'getAssetEntriesCount', table: 'AssetEntry', comment: 'Via AssetEntryLocalServiceUtil::getAssetEntriesCount'],
+                    [key: 'data_dl_file_versions_count', className: 'com.liferay.document.library.kernel.service.DLFileVersionLocalServiceUtil', method: 'getDLFileVersionsCount', table: 'DLFileVersion', comment: 'Via DLFileVersionLocalServiceUtil::getDLFileVersionsCount'],
+                    [key: 'data_organizations_count', className: 'com.liferay.portal.kernel.service.OrganizationLocalServiceUtil', method: 'getOrganizationsCount', table: 'Organization_', comment: 'Via OrganizationLocalServiceUtil::getOrganizationsCount'],
+                    [key: 'data_user_groups_count', className: 'com.liferay.portal.kernel.service.UserGroupLocalServiceUtil', method: 'getUserGroupsCount', table: 'UserGroup', comment: 'Via UserGroupLocalServiceUtil::getUserGroupsCount'],
+                    [key: 'data_roles_count', className: 'com.liferay.portal.kernel.service.RoleLocalServiceUtil', method: 'getRolesCount', table: 'Role_', comment: 'Via RoleLocalServiceUtil::getRolesCount'],
+                    [key: 'data_virtual_hosts_count', className: 'com.liferay.portal.kernel.service.VirtualHostLocalServiceUtil', method: 'getVirtualHostsCount', table: 'VirtualHost', comment: 'Via VirtualHostLocalServiceUtil::getVirtualHostsCount'],
             ].each { check ->
                 uasGuard([check.key]) {
                     def clazz = uasClass(check.className)
                     if (clazz == null) {
                         println UASUtils.toCSVLine(check.key, '', "n/a - ${check.className} not available in this release")
                     } else {
-                        println UASUtils.toCSVLine(check.key, "${clazz."${check.method}"()}", check.comment)
+                        println UASUtils.toCSVLine(check.key, "${uasCount(check.table) { clazz."${check.method}"() }}", check.comment)
                     }
                 }
             }
@@ -1295,7 +1337,27 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             def tables = []
             def unreadable = []
 
+            // Row estimates from the database statistics (no table scan). Tables with at least exactLimit estimated
+            // rows are not counted with count(*), which can take minutes on tables with tens of millions of rows and
+            // made the run time out; their estimate is reported instead. After budgetSeconds of exact counting, the
+            // remaining tables also use their estimate (when there is one).
+            long exactLimit = (uasContext['tableCountExactLimit'] ?: 1000000L) as long
+            long budgetMillis = ((uasContext['tableCountBudgetSeconds'] ?: 120) as long) * 1000L
+            def estimates = [:]
+            try {
+                estimates = uasQueryRowEstimates(connection)
+            } catch (Throwable ignored) {
+            }
+            def estimated = []
+            long countingStart = System.currentTimeMillis()
+
             tableNames.each { String tableName ->
+                Long estimate = estimates[tableName.toLowerCase()]
+                if (estimate != null && (estimate >= exactLimit || System.currentTimeMillis() - countingStart > budgetMillis)) {
+                    tables << [name: tableName, rows: estimate]
+                    estimated << tableName
+                    return
+                }
                 def statement = null
                 ResultSet countResult = null
                 try {
@@ -1325,6 +1387,15 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine('data_tables_info', "", "${tableDetails.toString()}")
             println UASUtils.toCSVLine('data_tables_unreadable_count', unreadable.size(),
                     "Tables that could not be counted (query timeout ${queryTimeoutSeconds}s or error):\n${unreadable.collect { " - ${it}" }.join('\n')}")
+            def estimatedCounts = [:]
+            try {
+                estimatedCounts.putAll(_uasEstimatedCounts)
+            } catch (Throwable ignored) {
+            }
+            println UASUtils.toCSVLine('data_tables_estimated_count', estimated.size(),
+                    "Tables with ${exactLimit} or more rows: row count estimated from the database statistics instead of count(*), so that very large tables cannot make the run time out" +
+                            (estimatedCounts ? " (the data_* counts of the tables ${estimatedCounts.keySet().join(', ')} use the same estimates)" : '') +
+                            ":\n${estimated.collect { " - ${it}" }.join('\n')}")
         }
         finally {
             DataAccess.cleanUp(connection, null, rs)
@@ -2065,6 +2136,24 @@ try {
         int companySystemCount = 0
         int companyCustomCount = 0
 
+        // Entries of all object definitions in one grouped query (one count per definition took too long with
+        // hundreds of definitions and millions of entries); null when not possible, then counted per definition
+        def entriesByDefinition = null
+        try {
+            def groupedQuery = ObjectEntryLocalServiceUtil.dynamicQuery()
+            def groupedProjections = com.liferay.portal.kernel.dao.orm.ProjectionFactoryUtil.projectionList()
+            groupedProjections.add(com.liferay.portal.kernel.dao.orm.ProjectionFactoryUtil.groupProperty('objectDefinitionId'))
+            groupedProjections.add(com.liferay.portal.kernel.dao.orm.ProjectionFactoryUtil.rowCount())
+            groupedQuery.setProjection(groupedProjections)
+            groupedQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.eq('companyId', companyId))
+            entriesByDefinition = [:]
+            ObjectEntryLocalServiceUtil.dynamicQuery(groupedQuery).each { row ->
+                entriesByDefinition[(row[0] as Number).longValue()] = (row[1] as Number).longValue()
+            }
+        } catch (Throwable ignored) {
+            entriesByDefinition = null
+        }
+
         objectDefinitions.each { objectDefinition ->
             long objectDefinitionId = objectDefinition.getObjectDefinitionId()
             boolean isSystem = objectDefinition.isSystem()  // true means system object
@@ -2076,9 +2165,13 @@ try {
                 count = 'n/a (system object, stored in its own table)'
             } else {
                 try {
-                    def dynamicQuery = ObjectEntryLocalServiceUtil.dynamicQuery()
-                    dynamicQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.eq('objectDefinitionId', objectDefinitionId))
-                    count = ObjectEntryLocalServiceUtil.dynamicQueryCount(dynamicQuery)
+                    if (entriesByDefinition != null) {
+                        count = entriesByDefinition[objectDefinitionId] ?: 0L
+                    } else {
+                        def dynamicQuery = ObjectEntryLocalServiceUtil.dynamicQuery()
+                        dynamicQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.eq('objectDefinitionId', objectDefinitionId))
+                        count = ObjectEntryLocalServiceUtil.dynamicQueryCount(dynamicQuery)
+                    }
                 } catch (Throwable t) {
                     count = "n/a (${t.class.simpleName})"
                 }
@@ -2658,7 +2751,18 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
         }
 
         try {
-            def themeUsage = com.liferay.portal.kernel.service.LayoutSetLocalServiceUtil.getLayoutSets(-1, -1).countBy { it.themeId }
+            // Counted in the database, grouped by theme (instead of loading every page set: there are two per site
+            // and two per user, millions on large installations)
+            def themeQuery = com.liferay.portal.kernel.service.LayoutSetLocalServiceUtil.dynamicQuery()
+            def themeProjections = projections.projectionList()
+            themeProjections.add(projections.groupProperty('themeId'))
+            themeProjections.add(projections.rowCount())
+            themeQuery.setProjection(themeProjections)
+            def themeUsage = [:]
+            com.liferay.portal.kernel.service.LayoutSetLocalServiceUtil.dynamicQuery(themeQuery)
+                    .collect { row -> [theme: row[0] as String, count: (row[1] as Number).longValue()] }
+                    .sort { x, y -> y.count <=> x.count ?: (x.theme ?: '') <=> (y.theme ?: '') }
+                    .each { themeUsage[it.theme] = it.count }
             println UASUtils.toCSVLine('data_themes_in_use', themeUsage.size(),
                     "Theme per site page set (public / private):\n${themeUsage.collect { " - ${it.key}: ${it.value}" }.join('\n')}")
             report('dialect_theme_count', themeUsage.findAll { it.key?.toLowerCase()?.contains('dialect') }.values().sum(0),
@@ -3975,7 +4079,134 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
 } // END invoke__1_compatibility_groovy()
 // END included '1_compatibility.groovy'
 
+// BEGIN included '_uas_large_installations.groovy'
+
+// Estimated rows per table from the database statistics (no table scan): table name in lower case -> rows.
+// Empty for databases without statistics (e.g. HSQL) or when they cannot be read.
+def uasQueryRowEstimates(java.sql.Connection connection) {
+    def estimates = [:]
+    def statement = null
+    def resultSet = null
+    try {
+        String product = (connection.getMetaData().getDatabaseProductName() ?: '').toLowerCase()
+        String sql = null
+        if (product.contains('postgres')) {
+            sql = "select c.relname, greatest(c.reltuples::bigint, coalesce(s.n_live_tup, 0)) from pg_class c " +
+                    "join pg_namespace n on n.oid = c.relnamespace left join pg_stat_user_tables s on s.relid = c.oid " +
+                    "where c.relkind in ('r', 'p') and n.nspname = current_schema()"
+        } else if (product.contains('mysql') || product.contains('mariadb')) {
+            sql = "select table_name, table_rows from information_schema.tables where table_schema = database() and table_type = 'BASE TABLE'"
+        } else if (product.contains('microsoft') || product.contains('sql server')) {
+            sql = "select t.name, sum(p.rows) from sys.tables t join sys.partitions p on p.object_id = t.object_id and p.index_id in (0, 1) " +
+                    "where t.schema_id = schema_id() group by t.name"
+        } else if (product.contains('oracle')) {
+            sql = "select table_name, num_rows from user_tables"
+        } else if (product.contains('db2')) {
+            sql = "select tabname, card from syscat.tables where tabschema = current schema and type = 'T'"
+        }
+        if (sql != null) {
+            statement = connection.createStatement()
+            try {
+                statement.setQueryTimeout(60)
+            } catch (Throwable ignored) {
+            }
+            resultSet = statement.executeQuery(sql)
+            while (resultSet.next()) {
+                def name = resultSet.getString(1)
+                def rows = resultSet.getObject(2)
+                if (name != null && rows instanceof Number && ((Number) rows).longValue() >= 0) {
+                    estimates[name.toLowerCase()] = ((Number) rows).longValue()
+                }
+            }
+        }
+    } catch (Throwable ignored) {
+    } finally {
+        try { resultSet?.close() } catch (Throwable ignored) {}
+        try { statement?.close() } catch (Throwable ignored) {}
+    }
+    return estimates
+}
+
+// Background option (UAS_RUN_IN_BACKGROUND): runs the report in a background thread of this server and keeps the
+// output in memory; the next run of the script shows the progress or, once it is finished, the report.
+// Nothing is written to the database or to files.
+def uasRunInBackground(Closure report, Map metadata) {
+    def jobs = System.getProperties()
+    String key = 'uas.background.' + metadata['sourceSetLabel']
+    def job = jobs.get(key)
+    if (job instanceof Map && job['status'] == 'running') {
+        long seconds = (System.currentTimeMillis() - ((Date) job['started']).getTime()).intdiv(1000)
+        def lines = job['output'].toString().readLines()
+        def lastKey = lines.reverse().find { it.startsWith('"') }?.tokenize('"')?.find()
+        println "The upgrade assessment report is still running in the background on this server (started ${seconds} seconds ago, " +
+                "${lines.size()} lines so far${lastKey ? ', last item: ' + lastKey : ''})."
+        println "Run the script again in a few minutes to get the report."
+        return
+    }
+    if (job instanceof Map && job['status'] == 'done') {
+        jobs.remove(key)
+        print job['output'].toString()
+        return
+    }
+
+    def output = new StringWriter()
+    job = java.util.Collections.synchronizedMap([status: 'running', started: new Date(), output: output])
+    jobs.put(key, job)
+
+    def loadClass = { String name ->
+        try {
+            return this.getClass().getClassLoader().loadClass(name)
+        } catch (Throwable ignored) {
+            return null
+        }
+    }
+    def companyThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.CompanyThreadLocal') ?:
+            loadClass('com.liferay.portal.security.auth.CompanyThreadLocal')
+    def principalThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.PrincipalThreadLocal') ?:
+            loadClass('com.liferay.portal.security.auth.PrincipalThreadLocal')
+    def permissionThreadLocal = loadClass('com.liferay.portal.kernel.security.permission.PermissionThreadLocal') ?:
+            loadClass('com.liferay.portal.security.permission.PermissionThreadLocal')
+    def companyId = null
+    def userName = null
+    def permissionChecker = null
+    try { companyId = companyThreadLocal?.getCompanyId() } catch (Throwable ignored) {}
+    try { userName = principalThreadLocal?.getName() } catch (Throwable ignored) {}
+    try { permissionChecker = permissionThreadLocal?.getPermissionChecker() } catch (Throwable ignored) {}
+    def contextClassLoader = Thread.currentThread().getContextClassLoader()
+    def script = this
+
+    println "The upgrade assessment report has started in the background on this server (UAS_RUN_IN_BACKGROUND = true)."
+    println "Run the script again in a few minutes: it then shows the progress or, once it is finished, the report."
+    println "In a cluster, run it on the same node both times."
+
+    def thread = new Thread({
+        Thread.currentThread().setContextClassLoader(contextClassLoader)
+        try { if (companyId != null) companyThreadLocal.setCompanyId(companyId) } catch (Throwable ignored) {}
+        try { if (userName != null) principalThreadLocal.setName(userName) } catch (Throwable ignored) {}
+        try { if (permissionChecker != null) permissionThreadLocal.setPermissionChecker(permissionChecker) } catch (Throwable ignored) {}
+        def writer = new PrintWriter(output, true)
+        script.getBinding().setVariable('out', writer)
+        try {
+            report()
+        } catch (Throwable t) {
+            writer.println "UAS ERROR: the background run failed: ${t}"
+        } finally {
+            writer.flush()
+            job['finished'] = new Date()
+            job['status'] = 'done'
+        }
+    } as Runnable, 'uas-upgrade-assessment')
+    thread.setDaemon(true)
+    thread.start()
+}
+
+// END included '_uas_large_installations.groovy'
+
 // invoke the topic scripts' wrapper functions                         
+import groovy.time.TimeCategory 
+import groovy.time.TimeDuration
+// BEGIN report run (UAS_RUN_IN_BACKGROUND)
+def uasRunReport = {
 uasInitPrivacy(UAS_MASK_PRIVATE_DATA)
 
 def uasContext = [
@@ -3999,8 +4230,6 @@ uasTimed(uasSectionTimings, '6_deprecations') { invoke__6_deprecations_groovy(ua
 uasTimed(uasSectionTimings, '7_additional_info') { invoke__7_additional_info_groovy(uasContext) }
 // BEGIN common/_combined-footer.groovy
 
-import groovy.time.TimeCategory 
-import groovy.time.TimeDuration
 
 // 'Map uasMetadata' should have been defined in _combined-header.groovy
 uasMetadata['endDate'] = new Date()
@@ -4020,3 +4249,11 @@ println """\
     """.stripIndent()
 
 // END common/_combined-footer.groovy
+}
+
+if (UAS_RUN_IN_BACKGROUND) {
+    uasRunInBackground(uasRunReport, uasMetadata)
+} else {
+    uasRunReport()
+}
+// END report run (UAS_RUN_IN_BACKGROUND)

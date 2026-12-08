@@ -301,7 +301,18 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
         }
 
         try {
-            def themeUsage = com.liferay.portal.kernel.service.LayoutSetLocalServiceUtil.getLayoutSets(-1, -1).countBy { it.themeId }
+            // Counted in the database, grouped by theme (instead of loading every page set: there are two per site
+            // and two per user, millions on large installations)
+            def themeQuery = com.liferay.portal.kernel.service.LayoutSetLocalServiceUtil.dynamicQuery()
+            def themeProjections = projections.projectionList()
+            themeProjections.add(projections.groupProperty('themeId'))
+            themeProjections.add(projections.rowCount())
+            themeQuery.setProjection(themeProjections)
+            def themeUsage = [:]
+            com.liferay.portal.kernel.service.LayoutSetLocalServiceUtil.dynamicQuery(themeQuery)
+                    .collect { row -> [theme: row[0] as String, count: (row[1] as Number).longValue()] }
+                    .sort { x, y -> y.count <=> x.count ?: (x.theme ?: '') <=> (y.theme ?: '') }
+                    .each { themeUsage[it.theme] = it.count }
             println UASUtils.toCSVLine('data_themes_in_use', themeUsage.size(),
                     "Theme per site page set (public / private):\n${themeUsage.collect { " - ${it.key}: ${it.value}" }.join('\n')}")
             report('dialect_theme_count', themeUsage.findAll { it.key?.toLowerCase()?.contains('dialect') }.values().sum(0),
