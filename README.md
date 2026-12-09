@@ -313,7 +313,7 @@ All scripts print CSV lines: `"Key", "Value", "Description"`.
   installation uses features that Liferay has deprecated, archived, removed or put in maintenance mode, with the
   release and the recommended replacement taken from the "Maintenance Mode and Deprecations" and "Breaking Changes"
   pages on [Liferay Learn](https://learn.liferay.com/w/dxp/self-hosted-installation-and-upgrades/upgrading-liferay/deprecations-and-breaking-changes-reference)
-  (7.3, 7.4 and the Quarterly Releases up to 2026.Q3). `deprecations_in_use_count` summarizes everything found:
+  (7.3, 7.4 and the Quarterly Releases up to 2026.Q4). `deprecations_in_use_count` summarizes everything found:
   - Widgets on pages: Message Boards, Wiki, Microblogs, Questions, Activities, Contacts, Media Gallery,
     Subscriptions, Sites Directory, XSL Content, Web Content Search, Dynamic Data Lists, Kaleo Forms, Polls,
     Bookmarks, classic Search, Asset Publisher and more (`deprecation_widget_*_pages_count`)
@@ -322,12 +322,14 @@ All scripts print CSV lines: `"Key", "Value", "Description"`.
   - Data: Message Boards, Wiki, Microblogs, Dynamic Data Lists, Kaleo Forms, Polls, App Builder, Bookmarks, Forms,
     Custom Fields, Knowledge Base, Blogs, local Segments, Object 1:1 relationships, widgets embedded in fragments,
     Velocity templates and Velocity in workflow
+  - Staging: publish templates (`deprecation_publish_templates_count`) and site pages / page variations
+    (`deprecation_staging_page_variations_count`), deprecated in 2026.Q4
   - Deprecation feature flags that are switched on (`deprecation_feature_flags_enabled_count`)
   - Configuration and platform: CAS, NTLM, OpenAM / OpenSSO, Google Login, OpenID, OAuth 1.0a, Akismet, Live
     Users, SOAP web services, OpenOffice, Java version, application server, Elasticsearch 7 / Solr / sidecar,
     Liferay Sync
   - Custom code in `osgi/modules` and `osgi/war`: Java EE (`javax.*`, Jakarta EE from 2025.Q3), Soy,
-    liferay-npm-bundler / AMD, removed `aui:nav-*` tags, `Liferay.OAuth2`, EXT plugins
+    liferay-npm-bundler / AMD, removed `aui:nav-*` tags, `Liferay.OAuth2`, AlloyUI `liferay-auto-fields`, EXT plugins
 
 If a script does not match the running version, `ce_target_match` / `infra_liferay_script_target_match` is `false`
 and the description names the script to use instead. A feature that does not exist in a given release is reported

@@ -1748,7 +1748,7 @@ println UASUtils.toCSVLine("custom_code_fragment_hosts_info", fragmentHostInfo, 
 // BEGIN included '6_deprecations.groovy'
 // Usage of features that Liferay has deprecated, archived, removed or put in maintenance mode, based on the
 // "Maintenance Mode and Deprecations" and "Breaking Changes" pages on learn.liferay.com for 7.3, 7.4 and the
-// Quarterly Releases up to 2026.Q3.
+// Quarterly Releases up to 2026.Q4.
 // Read-only and self-contained: works on Liferay 7.0 and later; checks for features that do not exist in the
 // running release report 0 / n/a instead of failing.
 
@@ -1823,7 +1823,7 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
         // 1. Deprecated widgets placed on pages
         // ------------------------------------------------------------------
         def widgetChecks = [
-                [key: 'widget_message_boards', patterns: ['message_boards_web_portlet_mbportlet'], status: 'Message Boards: deprecated in 2024.Q4, no direct replacement'],
+                [key: 'widget_message_boards', patterns: ['message_boards_web_portlet_mbportlet'], status: 'Message Boards: deprecated in 2024.Q4, no direct replacement; from 2026.Q4 it depends on the deprecation feature flag LPD-105225 (on after an upgrade; switching it off hides Message Boards)'],
                 [key: 'widget_wiki', patterns: ['wiki_web_portlet_wikiportlet', 'wiki_web_portlet_wikidisplayportlet'], status: 'Wiki: deprecated in 2024.Q4 (deprecation feature flag LPD-35013); transition to Liferay Objects or Web Content'],
                 [key: 'widget_microblogs', patterns: ['microblogs_web_portlet'], status: 'Microblogs: deprecated in 2024.Q4, no direct replacement'],
                 [key: 'widget_questions', patterns: ['questions_web'], status: 'Questions widget: deprecated in 2024.Q4, no direct replacement'],
@@ -2121,10 +2121,47 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
                 def dynamicQuery = mbClass.dynamicQuery()
                 dynamicQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.ne('categoryId', -1L))
                 report('message_boards_messages_count', mbClass.dynamicQueryCount(dynamicQuery),
-                        'Message Boards messages (excluding comments): deprecated in 2024.Q4', '')
+                        'Message Boards messages (excluding comments): deprecated in 2024.Q4; from 2026.Q4 it depends on the deprecation feature flag LPD-105225 (on after an upgrade)', '')
             }
         } catch (Throwable t) {
             report('message_boards_messages_count', null, "n/a - ${t}", '')
+        }
+
+        // Staging publish templates (deprecated in 2026.Q4, deprecation feature flag LPD-101272): saved
+        // export / import configurations of the publish-to-live types (drafts and trashed ones are not templates)
+        try {
+            def configurationClass = loadClass('com.liferay.exportimport.kernel.service.ExportImportConfigurationLocalServiceUtil')
+            def constantsClass = loadClass('com.liferay.exportimport.kernel.configuration.constants.ExportImportConfigurationConstants') ?:
+                    loadClass('com.liferay.exportimport.kernel.configuration.ExportImportConfigurationConstants')
+            if (configurationClass == null || constantsClass == null) {
+                report('publish_templates_count', null, 'Publish templates: n/a (not available in this release)', '')
+            } else {
+                def dynamicQuery = configurationClass.dynamicQuery()
+                dynamicQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.in('type',
+                        [constantsClass.TYPE_PUBLISH_LAYOUT_LOCAL, constantsClass.TYPE_PUBLISH_LAYOUT_REMOTE]))
+                dynamicQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.eq('status',
+                        com.liferay.portal.kernel.workflow.WorkflowConstants.STATUS_APPROVED))
+                report('publish_templates_count', configurationClass.dynamicQueryCount(dynamicQuery),
+                        'Staging publish templates: deprecated in 2026.Q4 (deprecation feature flag LPD-101272, on after an upgrade); switching the flag off removes the Publish Templates tab and menu options from Staging', '')
+            }
+        } catch (Throwable t) {
+            report('publish_templates_count', null, "n/a - ${t}", '')
+        }
+
+        // Staging page variations (deprecated in 2026.Q4, deprecation feature flag LPD-105778): site pages variations
+        // and page variations other than the main ones that page versioning creates
+        try {
+            def setBranchQuery = com.liferay.portal.kernel.service.LayoutSetBranchLocalServiceUtil.dynamicQuery()
+            setBranchQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.eq('master', false))
+            def branchQuery = com.liferay.portal.kernel.service.LayoutBranchLocalServiceUtil.dynamicQuery()
+            branchQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.eq('master', false))
+            def siteVariations = com.liferay.portal.kernel.service.LayoutSetBranchLocalServiceUtil.dynamicQueryCount(setBranchQuery)
+            def pageVariations = com.liferay.portal.kernel.service.LayoutBranchLocalServiceUtil.dynamicQueryCount(branchQuery)
+            report('staging_page_variations_count', siteVariations + pageVariations,
+                    'Staging site pages variations and page variations (other than the main ones): deprecated in 2026.Q4 (deprecation feature flag LPD-105778, on after an upgrade), no direct replacement; use content pages for new work',
+                    " - site pages variations: ${siteVariations}\n - page variations: ${pageVariations}")
+        } catch (Throwable t) {
+            report('staging_page_variations_count', null, "n/a - ${t}", '')
         }
 
         [
@@ -2342,12 +2379,12 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
                 (it.listFiles() ?: []).findAll { f -> f.name.endsWith('.jar') || f.name.endsWith('.war') }
             }.flatten()
 
-            def soy = [], npmBundler = [], auiNav = [], oauth2Js = [], javaxEE = []
+            def soy = [], npmBundler = [], auiNav = [], oauth2Js = [], javaxEE = [], autoFields = []
             customArtifacts.each { File artifact ->
                 def zip = null
                 try {
                     zip = new java.util.zip.ZipFile(artifact)
-                    def hasSoy = false, hasNpm = false, hasAuiNav = false, hasOAuth2 = false
+                    def hasSoy = false, hasNpm = false, hasAuiNav = false, hasOAuth2 = false, hasAutoFields = false
                     def hasJavax = false
                     def manifestEntry = zip.getEntry('META-INF/MANIFEST.MF')
                     if (manifestEntry != null) {
@@ -2383,6 +2420,9 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
                             if (text.contains('Liferay.OAuth2')) {
                                 hasOAuth2 = true
                             }
+                            if (text.contains('liferay-auto-fields')) {
+                                hasAutoFields = true
+                            }
                         }
                     }
                     if (hasSoy) soy << artifact.name
@@ -2390,6 +2430,7 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
                     if (hasAuiNav) auiNav << artifact.name
                     if (hasOAuth2) oauth2Js << artifact.name
                     if (hasJavax) javaxEE << artifact.name
+                    if (hasAutoFields) autoFields << artifact.name
                 } catch (Throwable ignored) {
                 } finally {
                     try {
@@ -2404,6 +2445,7 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             report('custom_npm_bundler_modules_count', npmBundler.size(), 'Custom modules built with liferay-npm-bundler (AMD): npm bundler deprecated in 2024.Q4 and the AMD loader removed in 2025.Q2; use ECMAScript modules', npmBundler.collect { " - ${it}" }.join('\n'))
             report('custom_aui_nav_tags_count', auiNav.size(), 'Custom JSPs using aui:nav-bar / aui:nav-item / aui:nav-bar-search: tags removed in 2025.Q2; use Clay', auiNav.collect { " - ${it}" }.join('\n'))
             report('custom_liferay_oauth2_js_count', oauth2Js.size(), 'Custom JavaScript using Liferay.OAuth2: deprecated in 2025.Q2', oauth2Js.collect { " - ${it}" }.join('\n'))
+            report('custom_auto_fields_count', autoFields.size(), 'Custom code using the AlloyUI liferay-auto-fields module: AlloyUI deprecated in 7.2; from 2026.Q4 the module loads only with the deprecation feature flag LPD-57347 (on after an upgrade)', autoFields.collect { " - ${it}" }.join('\n'))
         } catch (Throwable t) {
             report('custom_modules_scan_count', null, "n/a - ${t}", '')
         }
