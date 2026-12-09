@@ -164,6 +164,9 @@
  "js.not_recognised": "Not recognised. Please choose your version from the list below.",
  "js.quarterly": "Liferay DXP Quarterly Releases",
  "js.selected": "Selected <strong>{name}</strong>.",
+ "js.wt_frame": "Walkthrough (in English)",
+ "js.wt_hide": "Hide the walkthrough",
+ "js.wt_watch": "Watch the walkthrough ({min} min, in English)",
  "meta.description": "From upgrade assessment to go-live: identify your Liferay version, run the read-only assessment script on UAT and send the report to Liferay.",
  "meta.title": "Liferay Upgrade Program"
 }

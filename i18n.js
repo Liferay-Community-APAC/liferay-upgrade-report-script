@@ -166,6 +166,9 @@ window.UAS_I18N = {
 "js.not_recognised": "Nicht erkannt. Bitte wählen Sie Ihre Version aus der Liste unten aus.",
 "js.quarterly": "Liferay DXP Quarterly Releases",
 "js.selected": "<strong>{name}</strong> ausgewählt.",
+"js.wt_frame": "Anleitungsvideo (auf Englisch)",
+"js.wt_hide": "Anleitungsvideo ausblenden",
+"js.wt_watch": "Anleitungsvideo ansehen ({min} Min., auf Englisch)",
 "meta.description": "Vom Upgrade-Assessment bis zum Go-Live: Ermitteln Sie Ihre Liferay-Version, führen Sie das schreibgeschützte Assessment-Skript auf UAT aus und senden Sie den Bericht an Liferay.",
 "meta.title": "Liferay-Upgrade-Programm"
 },
@@ -335,6 +338,9 @@ window.UAS_I18N = {
 "js.not_recognised": "No se ha reconocido. Elija su versión en la lista siguiente.",
 "js.quarterly": "Liferay DXP Quarterly Releases",
 "js.selected": "Se ha seleccionado <strong>{name}</strong>.",
+"js.wt_frame": "Vídeo guiado (en inglés)",
+"js.wt_hide": "Ocultar el vídeo guiado",
+"js.wt_watch": "Ver el vídeo guiado ({min} min, en inglés)",
 "meta.description": "De la evaluación de la actualización a la puesta en producción: identifique su versión de Liferay, ejecute el script de evaluación de solo lectura en UAT y envíe el informe a Liferay.",
 "meta.title": "Programa de actualización de Liferay"
 },
@@ -504,6 +510,9 @@ window.UAS_I18N = {
 "js.not_recognised": "Non reconnu. Veuillez choisir votre version dans la liste ci-dessous.",
 "js.quarterly": "Liferay DXP Quarterly Releases",
 "js.selected": "<strong>{name}</strong> sélectionné.",
+"js.wt_frame": "Démonstration guidée (en anglais)",
+"js.wt_hide": "Masquer la démonstration",
+"js.wt_watch": "Voir la démonstration guidée ({min} min, en anglais)",
 "meta.description": "De l’évaluation à la mise en production : identifiez votre version de Liferay, exécutez le script d’évaluation en lecture seule sur l’UAT et envoyez le rapport à Liferay.",
 "meta.title": "Programme de mise à niveau Liferay"
 },
@@ -673,6 +682,9 @@ window.UAS_I18N = {
 "js.not_recognised": "Non riconosciuto. Selezioni la versione dall'elenco qui sotto.",
 "js.quarterly": "Liferay DXP Quarterly Releases",
 "js.selected": "Selezionato: <strong>{name}</strong>.",
+"js.wt_frame": "Video guidato (in inglese)",
+"js.wt_hide": "Nascondi il video guidato",
+"js.wt_watch": "Guarda il video guidato ({min} min, in inglese)",
 "meta.description": "Dall'assessment dell'upgrade al go-live: identifichi la versione di Liferay, esegua lo script di assessment di sola lettura su UAT e invii il report a Liferay.",
 "meta.title": "Liferay Upgrade Program"
 },
@@ -842,6 +854,9 @@ window.UAS_I18N = {
 "js.not_recognised": "認識できませんでした。下の一覧からバージョンを選択してください。",
 "js.quarterly": "Liferay DXP Quarterly Releases",
 "js.selected": "<strong>{name}</strong> を選択しました。",
+"js.wt_frame": "ウォークスルー（英語）",
+"js.wt_hide": "ウォークスルーを閉じる",
+"js.wt_watch": "ウォークスルーを見る（{min} 分、英語）",
 "meta.description": "アップグレードアセスメントから本番稼働まで。Liferay のバージョンを確認し、UAT で読み取り専用のアセスメントスクリプトを実行して、レポートを Liferay に送付してください。",
 "meta.title": "Liferay アップグレードプログラム"
 },
@@ -1011,6 +1026,9 @@ window.UAS_I18N = {
 "js.not_recognised": "Não reconhecido. Escolha a sua versão na lista abaixo.",
 "js.quarterly": "Liferay DXP Quarterly Releases",
 "js.selected": "<strong>{name}</strong> selecionado.",
+"js.wt_frame": "Vídeo guiado (em inglês)",
+"js.wt_hide": "Ocultar o vídeo guiado",
+"js.wt_watch": "Assistir ao vídeo guiado ({min} min, em inglês)",
 "meta.description": "Da avaliação de upgrade ao go-live: identifique a sua versão do Liferay, execute o script de avaliação somente leitura no UAT e envie o relatório à Liferay.",
 "meta.title": "Programa de Upgrade da Liferay"
 }

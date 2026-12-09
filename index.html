@@ -126,6 +126,11 @@
   .tabs button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 10px; color: var(--muted); }
   .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
   .tabpanel { padding-top: 6px; }
+  .wt-box { margin: 10px 0 4px; }
+  .wt-box > button { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .wt-box > button .wt-ico { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 10px; padding-left: 2px; }
+  .wt-box > button[aria-expanded="true"] .wt-ico { padding-left: 0; }
+  .wt-box iframe { display: block; width: 100%; height: 560px; margin-top: 10px; border: 0; border-radius: var(--radius); background: #10151c; }
   table { width: 100%; border-collapse: collapse; font-size: .92rem; margin-top: 8px; }
   th, td { text-align: left; padding: 7px 8px; border-top: 1px solid var(--border); vertical-align: top; }
   th { color: var(--muted); font-weight: 600; border-top: none; }
@@ -331,6 +336,7 @@
               <p class="hint" data-i18n="83790283">The same text is printed in the server log when Liferay starts (look for <code>Starting Liferay</code>).</p>
             </li>
           </ol>
+          <div class="wt-box" data-wt="step0-manual" data-min="1"></div>
         </div>
 
         <div class="tabpanel" role="tabpanel" id="panel-script" aria-labelledby="tab-script" hidden>
@@ -341,6 +347,7 @@
           </ol>
           <input type="text" id="identifyText" placeholder="e.g. Script: ce_7_4/ce_7_4-all.groovy" aria-label="Script line from the version check" data-i18n-attr="aria-label:a09d475ec;placeholder:a3420ab5c">
           <div class="status" id="identifyStatus" role="status" aria-live="polite"></div>
+          <div class="wt-box" data-wt="step0-script" data-min="1"></div>
         </div>
 
         <label for="version" data-i18n="8aa03267">Your edition and version</label>
@@ -638,6 +645,40 @@
         var next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
         selectTab(next); next.focus();
       }
+    });
+  });
+
+  // ---- step 0 walkthroughs: the player page is loaded only when asked for --------------------------------
+  Array.prototype.forEach.call(document.querySelectorAll('.wt-box'), function (box) {
+    var btn = document.createElement('button'), frame = null;
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    function label(open) {
+      btn.innerHTML = '<span class="wt-ico" aria-hidden="true">' + (open ? '&#x2715;' : '&#x25B6;') + '</span><span></span>';
+      btn.lastChild.textContent = open ? t('js.wt_hide', 'Hide the walkthrough') :
+        t('js.wt_watch', 'Watch the walkthrough ({min} min, in English)', { min: box.getAttribute('data-min') });
+    }
+    label(false);
+    btn.addEventListener('click', function () {
+      var open = btn.getAttribute('aria-expanded') !== 'true';
+      if (open && !frame) {
+        frame = document.createElement('iframe');
+        frame.src = 'walkthroughs/' + box.getAttribute('data-wt') + '.html?embed';
+        frame.title = t('js.wt_frame', 'Walkthrough (in English)');
+        frame.setAttribute('allow', 'fullscreen');
+        frame.allowFullscreen = true;
+        box.appendChild(frame);
+      }
+      if (frame) frame.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      label(open);
+    });
+    box.appendChild(btn);
+  });
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.type !== 'wt-height') return;
+    Array.prototype.forEach.call(document.querySelectorAll('.wt-box iframe'), function (f) {
+      if (f.contentWindow === e.source && e.data.height > 0) f.style.height = e.data.height + 'px';
     });
   });
 

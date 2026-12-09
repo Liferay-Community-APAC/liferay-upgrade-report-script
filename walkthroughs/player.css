@@ -1,0 +1,866 @@
+/* The walkthrough player, and the pages around it. Built by scripts/build_walkthroughs.py. */
+
+:root {
+	--page-bg: #f6f7f9;
+	--page-fg: #1c2129;
+	--page-muted: #5b6472;
+	--page-line: #d9dde3;
+	--page-link: #0b5fff;
+	--page-card: #ffffff;
+	color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		--page-bg: #12151a;
+		--page-fg: #e6e9ee;
+		--page-muted: #a2abb8;
+		--page-line: #333b47;
+		--page-link: #6d9bff;
+		--page-card: #1a1e25;
+		color-scheme: dark;
+	}
+}
+
+:root[data-theme="dark"] {
+	--page-bg: #12151a;
+	--page-fg: #e6e9ee;
+	--page-muted: #a2abb8;
+	--page-line: #333b47;
+	--page-link: #6d9bff;
+	--page-card: #1a1e25;
+	color-scheme: dark;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	background: var(--page-bg);
+	color: var(--page-fg);
+	font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	margin: 0;
+}
+
+html:lang(ja) body {
+	font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", system-ui, sans-serif;
+	line-break: strict;
+}
+
+a {
+	color: var(--page-link);
+}
+
+/* The link to the walkthrough in its other language */
+.wt-lang {
+	border: 1px solid var(--page-line);
+	border-radius: 999px;
+	font-size: 14px;
+	padding: 1px 10px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.wt-head .wt-lang {
+	float: right;
+}
+
+.wt-head {
+	border-bottom: 1px solid var(--page-line);
+	color: var(--page-muted);
+	font-size: 15px;
+	padding: 12px 16px;
+}
+
+.wt-main {
+	margin: 0 auto;
+	max-width: 1100px;
+	padding: 8px 16px 64px;
+}
+
+.wt-main h1 {
+	font-size: 32px;
+	line-height: 1.2;
+	margin: 20px 0 6px;
+}
+
+.wt-main h2 {
+	font-size: 22px;
+	margin: 40px 0 8px;
+}
+
+.wt-intro {
+	color: var(--page-muted);
+	margin: 0 0 18px;
+	max-width: 780px;
+}
+
+.wt-list {
+	list-style: none;
+	padding: 0;
+}
+
+.wt-list li {
+	background: var(--page-card);
+	border: 1px solid var(--page-line);
+	border-radius: 10px;
+	margin: 0 0 10px;
+	padding: 14px 16px;
+}
+
+.wt-list a {
+	font-size: 19px;
+	font-weight: 600;
+}
+
+.wt-list span {
+	color: var(--page-muted);
+	margin-left: 8px;
+}
+
+.wt-list .wt-lang {
+	font-size: 14px;
+	font-weight: 400;
+	margin-left: 8px;
+}
+
+.wt-transcript {
+	color: var(--page-muted);
+	padding-left: 22px;
+}
+
+.wt-transcript li {
+	margin: 0 0 8px;
+}
+
+.wt-transcript li.wt-now {
+	color: var(--page-fg);
+}
+
+.wt-transcript a {
+	font-weight: 600;
+	margin-right: 4px;
+}
+
+/* The player. Its stage is dark in both themes, like a video. --u is one
+   80th of the player's width, computed once on the stage (hence @property). */
+
+@property --u {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 12px;
+}
+
+.wt-player {
+	--s-bg: #10151c;
+	--s-panel: #1a222d;
+	--s-panel2: #222c39;
+	--s-fg: #e9eef5;
+	--s-muted: #93a1b3;
+	--s-line: #2d3846;
+	--s-accent: #4f8cff;
+	--s-hit: #ffcf4a;
+	--s-ok: #3ccf8e;
+	--s-warn: #ff9f43;
+	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	border-radius: 12px;
+	container: wtp / inline-size;
+	overflow: hidden;
+	position: relative;
+}
+
+.wt-player:fullscreen {
+	align-items: center;
+	background: #000;
+	border-radius: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+
+.wt-player:fullscreen .wt-stage {
+	max-height: calc(100vh - 110px);
+	max-width: calc((100vh - 110px) * 16 / 9);
+}
+
+.wt-stage {
+	--u: calc(100cqw / 80);
+	aspect-ratio: 16 / 9;
+	background: var(--s-bg);
+	color: var(--s-fg);
+	display: flex;
+	flex-direction: column;
+	font-size: calc(var(--u) * 1.15);
+	line-height: 1.4;
+	outline: none;
+	overflow: hidden;
+	position: relative;
+	user-select: none;
+	width: 100%;
+}
+
+.wt-top {
+	align-items: center;
+	display: flex;
+	gap: calc(var(--u) * 0.9);
+	padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6) calc(var(--u) * 0.6);
+}
+
+.wt-chip {
+	background: var(--s-accent);
+	border-radius: 999px;
+	color: #fff;
+	font-size: calc(var(--u) * 0.95);
+	font-weight: 700;
+	padding: calc(var(--u) * 0.15) calc(var(--u) * 0.8);
+	white-space: nowrap;
+}
+
+.wt-title {
+	flex: 1;
+	font-size: calc(var(--u) * 1.6);
+	font-weight: 600;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.wt-count {
+	color: var(--s-muted);
+	font-size: calc(var(--u) * 0.95);
+	white-space: nowrap;
+}
+
+.wt-body {
+	display: flex;
+	flex: 1;
+	gap: calc(var(--u) * 1.2);
+	min-height: 0;
+	padding: calc(var(--u) * 0.4) calc(var(--u) * 1.6) calc(var(--u) * 4.6);
+}
+
+.wt-visual {
+	container-type: size;
+	flex: 1;
+	min-width: 0;
+	position: relative;
+}
+
+.wt-side {
+	display: flex;
+	flex: 0 0 30%;
+	flex-direction: column;
+	gap: calc(var(--u) * 0.8);
+	justify-content: center;
+}
+
+.wt-side:empty {
+	display: none;
+}
+
+.wt-card {
+	background: var(--s-panel);
+	border-left: calc(var(--u) * 0.3) solid var(--s-accent);
+	border-radius: calc(var(--u) * 0.5);
+	opacity: 0;
+	padding: calc(var(--u) * 0.8) calc(var(--u) * 1);
+	transform: translateX(calc(var(--u) * 1.5));
+	transition: opacity 0.4s, transform 0.4s;
+}
+
+.wt-card.wt-in {
+	opacity: 1;
+	transform: none;
+}
+
+.wt-card.wt-warn {
+	border-left-color: var(--s-warn);
+}
+
+.wt-card-label {
+	color: var(--s-muted);
+	font-size: calc(var(--u) * 0.8);
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.wt-card-text {
+	font-size: calc(var(--u) * 1.05);
+}
+
+.wt-card code,
+.wt-chat code,
+.wt-items code {
+	background: rgba(255, 255, 255, 0.08);
+	border-radius: 4px;
+	font-family: var(--mono);
+	font-size: 0.9em;
+	padding: 0 0.25em;
+	word-break: break-word;
+}
+
+/* Windows: terminal, editor, chat */
+
+.wt-win {
+	background: #0b0f14;
+	border: 1px solid var(--s-line);
+	border-radius: calc(var(--u) * 0.6);
+	box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 2) rgba(0, 0, 0, 0.45);
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	overflow: hidden;
+}
+
+.wt-win-bar {
+	align-items: center;
+	background: var(--s-panel2);
+	color: var(--s-muted);
+	display: flex;
+	flex: none;
+	font-size: calc(var(--u) * 0.85);
+	gap: calc(var(--u) * 0.4);
+	padding: calc(var(--u) * 0.45) calc(var(--u) * 0.8);
+}
+
+.wt-win-bar i {
+	background: #3a4554;
+	border-radius: 50%;
+	display: inline-block;
+	height: calc(var(--u) * 0.7);
+	width: calc(var(--u) * 0.7);
+}
+
+.wt-win-bar span {
+	margin-left: calc(var(--u) * 0.6);
+}
+
+.wt-term {
+	color: #d7dee8;
+	flex: 1;
+	font-family: var(--mono);
+	font-size: calc(var(--u) * 1.02);
+	line-height: 1.5;
+	margin: 0;
+	overflow: hidden;
+	padding: calc(var(--u) * 0.9) calc(var(--u) * 1.1);
+	white-space: pre-wrap;
+	word-break: break-all;
+}
+
+.wt-term.wt-wide {
+	font-size: calc(var(--u) * 0.88);
+	white-space: pre;
+	word-break: normal;
+}
+
+.wt-ps {
+	color: var(--s-ok);
+}
+
+.wt-comment {
+	color: #6f7d90;
+}
+
+.wt-out {
+	color: #aab6c5;
+}
+
+.wt-hit {
+	background: rgba(255, 207, 74, 0.16);
+	border-radius: 3px;
+	box-shadow: 0 0 0 2px rgba(255, 207, 74, 0.55);
+	color: var(--s-hit);
+	transition: background 0.4s;
+}
+
+.wt-cursor {
+	animation: wt-blink 1s steps(1) infinite;
+	background: #d7dee8;
+	display: inline-block;
+	height: 1.1em;
+	margin-left: 1px;
+	vertical-align: text-bottom;
+	width: 0.55em;
+}
+
+@keyframes wt-blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+.wt-file {
+	counter-reset: ln;
+	flex: 1;
+	font-family: var(--mono);
+	font-size: calc(var(--u) * 1.1);
+	margin: 0;
+	padding: calc(var(--u) * 0.9) 0;
+}
+
+.wt-file div {
+	min-height: 1.5em;
+	padding-right: calc(var(--u) * 1);
+	white-space: pre-wrap;
+}
+
+.wt-file div::before {
+	color: #55627a;
+	content: counter(ln);
+	counter-increment: ln;
+	display: inline-block;
+	margin-right: calc(var(--u) * 1.2);
+	text-align: right;
+	width: calc(var(--u) * 2.6);
+}
+
+.wt-tab {
+	background: #0b0f14;
+	border-radius: calc(var(--u) * 0.3) calc(var(--u) * 0.3) 0 0;
+	color: var(--s-fg);
+	padding: calc(var(--u) * 0.1) calc(var(--u) * 0.8);
+}
+
+.wt-chat {
+	flex: 1;
+	overflow: hidden;
+	padding: calc(var(--u) * 1) calc(var(--u) * 1.2);
+}
+
+.wt-who {
+	color: var(--s-muted);
+	font-size: calc(var(--u) * 0.85);
+	font-weight: 700;
+	margin: 0 0 calc(var(--u) * 0.3);
+}
+
+.wt-prompt {
+	background: #1d2b44;
+	border-radius: calc(var(--u) * 0.6);
+	font-size: calc(var(--u) * 0.98);
+	margin: 0 0 calc(var(--u) * 1.1) auto;
+	max-width: 92%;
+	padding: calc(var(--u) * 0.7) calc(var(--u) * 0.9);
+	white-space: pre-wrap;
+}
+
+.wt-answer {
+	font-size: calc(var(--u) * 0.98);
+	overflow: hidden;
+}
+
+.wt-answer p,
+.wt-answer ul,
+.wt-answer ol,
+.wt-answer pre,
+.wt-answer table {
+	margin: 0 0 calc(var(--u) * 0.6);
+}
+
+.wt-answer pre {
+	background: rgba(255, 255, 255, 0.05);
+	border-radius: 4px;
+	font-family: var(--mono);
+	font-size: 0.85em;
+	padding: calc(var(--u) * 0.4) calc(var(--u) * 0.6);
+	white-space: pre-wrap;
+}
+
+.wt-answer pre code {
+	background: none;
+	padding: 0;
+}
+
+.wt-answer table {
+	border-collapse: collapse;
+	font-size: 0.92em;
+}
+
+.wt-answer td,
+.wt-answer th {
+	border: 1px solid var(--s-line);
+	padding: calc(var(--u) * 0.2) calc(var(--u) * 0.5);
+	text-align: left;
+}
+
+.wt-dots {
+	color: var(--s-muted);
+	font-size: calc(var(--u) * 0.95);
+}
+
+.wt-real {
+	background: rgba(60, 207, 142, 0.15);
+	border-radius: 999px;
+	color: var(--s-ok);
+	font-size: calc(var(--u) * 0.78);
+	margin-left: auto;
+	padding: 0 calc(var(--u) * 0.6);
+}
+
+/* Screenshots */
+
+.wt-frame {
+	aspect-ratio: 16 / 9;
+	border-radius: calc(var(--u) * 0.5);
+	box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 2) rgba(0, 0, 0, 0.45);
+	left: 50%;
+	overflow: hidden;
+	position: absolute;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	width: min(100cqw, 100cqh * 16 / 9);
+}
+
+.wt-zoom {
+	height: 100%;
+	position: relative;
+	transform-origin: 50% 50%;
+	width: 100%;
+}
+
+.wt-frame img {
+	display: block;
+	height: 100%;
+	left: 0;
+	position: absolute;
+	top: 0;
+	transition: opacity 0.6s;
+	width: 100%;
+}
+
+.wt-hl {
+	border: calc(var(--u) * 0.22) solid var(--s-hit);
+	border-radius: calc(var(--u) * 0.4);
+	box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+	opacity: 0;
+	position: absolute;
+	transition: opacity 0.5s;
+}
+
+.wt-hl.wt-in {
+	opacity: 1;
+}
+
+.wt-tag {
+	background: rgba(0, 0, 0, 0.72);
+	border-radius: calc(var(--u) * 0.3);
+	bottom: calc(var(--u) * 0.6);
+	color: #fff;
+	font-size: calc(var(--u) * 0.8);
+	left: calc(var(--u) * 0.6);
+	padding: calc(var(--u) * 0.15) calc(var(--u) * 0.6);
+	position: absolute;
+}
+
+/* The opening list */
+
+.wt-items {
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--u) * 0.7);
+	height: 100%;
+	justify-content: center;
+	list-style: none;
+	margin: 0;
+	padding: 0 calc(var(--u) * 4);
+}
+
+.wt-items li {
+	background: var(--s-panel);
+	border-radius: calc(var(--u) * 0.5);
+	font-size: calc(var(--u) * 1.45);
+	opacity: 0;
+	padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2);
+	transform: translateY(calc(var(--u) * 0.8));
+	transition: opacity 0.4s, transform 0.4s;
+}
+
+.wt-items li.wt-in {
+	opacity: 1;
+	transform: none;
+}
+
+/* Captions and the big play button */
+
+.wt-cap {
+	bottom: calc(var(--u) * 0.9);
+	display: flex;
+	justify-content: center;
+	left: calc(var(--u) * 3);
+	pointer-events: none;
+	position: absolute;
+	right: calc(var(--u) * 3);
+}
+
+.wt-cap span {
+	background: rgba(0, 0, 0, 0.82);
+	border-radius: calc(var(--u) * 0.4);
+	font-size: calc(var(--u) * 1.3);
+	padding: calc(var(--u) * 0.3) calc(var(--u) * 0.9);
+	text-align: center;
+}
+
+.wt-cap span:empty,
+.wt-player.wt-nocc .wt-cap {
+	display: none;
+}
+
+.wt-big {
+	align-items: center;
+	background: rgba(16, 21, 28, 0.6);
+	border: 0;
+	color: #fff;
+	cursor: pointer;
+	display: flex;
+	flex-direction: column;
+	font: inherit;
+	gap: calc(var(--u) * 0.8);
+	inset: 0;
+	justify-content: center;
+	position: absolute;
+}
+
+.wt-big b {
+	align-items: center;
+	background: var(--s-accent);
+	border-radius: 50%;
+	display: flex;
+	font-size: calc(var(--u) * 2.6);
+	height: calc(var(--u) * 6);
+	justify-content: center;
+	padding-left: calc(var(--u) * 0.4);
+	width: calc(var(--u) * 6);
+}
+
+.wt-big span {
+	font-size: calc(var(--u) * 1.2);
+}
+
+.wt-big[hidden] {
+	display: none;
+}
+
+/* Controls */
+
+.wt-bar {
+	align-items: center;
+	background: #18202a;
+	color: #e9eef5;
+	display: flex;
+	flex-wrap: wrap;
+	font-size: 14px;
+	gap: 4px 6px;
+	padding: 8px 10px;
+}
+
+.wt-bar button,
+.wt-bar select,
+.wt-bar a {
+	align-items: center;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	color: inherit;
+	cursor: pointer;
+	display: inline-flex;
+	font: inherit;
+	gap: 4px;
+	min-height: 34px;
+	min-width: 34px;
+	justify-content: center;
+	padding: 0 8px;
+	text-decoration: none;
+}
+
+.wt-bar button:hover,
+.wt-bar a:hover,
+.wt-bar select:hover {
+	background: #263241;
+}
+
+.wt-bar button:focus-visible,
+.wt-bar a:focus-visible,
+.wt-bar select:focus-visible,
+.wt-seek:focus-visible,
+.wt-stage:focus-visible,
+.wt-chapters button:focus-visible {
+	outline: 2px solid #6d9bff;
+	outline-offset: 1px;
+}
+
+.wt-bar select {
+	appearance: none;
+	background: #222c39;
+}
+
+.wt-bar svg {
+	fill: currentColor;
+	height: 18px;
+	width: 18px;
+}
+
+.wt-bar .wt-on {
+	border-color: #4f8cff;
+}
+
+.wt-time {
+	color: #aab6c5;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.wt-seekwrap {
+	flex: 1 1 200px;
+	min-width: 140px;
+	position: relative;
+}
+
+.wt-seek {
+	accent-color: #4f8cff;
+	cursor: pointer;
+	width: 100%;
+}
+
+.wt-wb {
+	margin-left: auto;
+}
+
+.wt-wb[hidden] {
+	display: none;
+}
+
+.wt-chapters {
+	background: #121820;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 8px 10px 10px;
+}
+
+.wt-chapters button {
+	background: #1f2935;
+	border: 1px solid #2d3846;
+	border-radius: 999px;
+	color: #c9d3df;
+	cursor: pointer;
+	font: 600 13px/1.2 inherit;
+	font-family: inherit;
+	padding: 6px 12px;
+}
+
+.wt-chapters button.wt-now {
+	background: #4f8cff;
+	border-color: #4f8cff;
+	color: #fff;
+}
+
+.wt-voice-note {
+	background: #2a2414;
+	color: #ffd27a;
+	font-size: 13px;
+	padding: 6px 12px;
+}
+
+.wt-voice-note[hidden] {
+	display: none;
+}
+
+/* Phone width: the stage grows to fit, side cards go below the visual. */
+
+@container wtp (max-width: 640px) {
+	.wt-stage {
+		--u: 9px;
+		aspect-ratio: auto;
+	}
+
+	.wt-top {
+		flex-wrap: wrap;
+	}
+
+	.wt-title {
+		flex-basis: 100%;
+		order: 3;
+		white-space: normal;
+	}
+
+	.wt-body {
+		flex-direction: column;
+		padding: 4px 12px 12px;
+	}
+
+	.wt-visual {
+		flex: none;
+		height: calc(100cqw * 0.62);
+	}
+
+	.wt-chat .wt-prompt {
+		max-height: 6.4em;
+		overflow: hidden;
+	}
+
+	.wt-side {
+		flex: none;
+	}
+
+	.wt-card {
+		opacity: 1;
+		transform: none;
+	}
+
+	.wt-cap {
+		bottom: auto;
+		left: auto;
+		padding: 0 12px 12px;
+		position: relative;
+		right: auto;
+	}
+
+	.wt-cap span {
+		font-size: 15px;
+		width: 100%;
+	}
+
+	.wt-term,
+	.wt-term.wt-wide {
+		font-size: 11px;
+	}
+
+	.wt-wb span {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wt-card,
+	.wt-items li,
+	.wt-frame img,
+	.wt-hl {
+		transition: none;
+	}
+
+	.wt-cursor {
+		animation: none;
+	}
+}
+
+/* Embedded in a workbook page (<name>.ja.html?embed, in an iframe): the player only */
+html.wt-embed body {
+	background: transparent;
+}
+
+html.wt-embed .wt-head,
+html.wt-embed .wt-main > h1,
+html.wt-embed .wt-intro,
+html.wt-embed .wt-main > h2,
+html.wt-embed .wt-transcript {
+	display: none;
+}
+
+html.wt-embed .wt-main {
+	max-width: none;
+	padding: 0;
+}

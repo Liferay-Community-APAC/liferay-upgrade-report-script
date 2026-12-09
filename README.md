@@ -43,6 +43,9 @@ Your Liferay contact in each phase:
 
 ## Step 0: Identify your version
 
+Short walkthroughs with narration (English, about a minute each): [find it manually](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step0-manual.html)
+and [use the version check script](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step0-script.html).
+
 The quickest way: run [`identify_version.groovy`](identify_version.groovy) in the Script console (see Step 1 for
 how to run a script). It prints your edition and version and the name of the script to use, for example:
 
@@ -354,6 +357,12 @@ Sample health check report: `samples/sample-platform-health-and-roadmap.pdf` (fi
 Web page translations: after changing any text of `index.html`, run `python3 tools/i18n/i18n.py mark`, translate
 the entries that `python3 tools/i18n/i18n.py build` reports as missing in `tools/i18n/<lang>.json`, and run the build
 again (it writes `i18n.js` and checks that the translations keep the HTML, links and placeholders).
+
+Step 0 walkthroughs (`walkthroughs/`): the scenes, narration text and highlight boxes are in
+`tools/walkthroughs/step0.json`. Run `python3 tools/walkthroughs/build.py` after changing them. Changed narration is
+read again with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (voice `af_heart`), locally: set
+`KOKORO_PYTHON` to a Python 3.10 - 3.12 that has `kokoro` and `soundfile` installed; ffmpeg is needed too. New
+screenshots go in `tools/walkthroughs/raw/<name>.png` (1600 x 900, not in git).
 
 The 7.4, Quarterly Release and CE scripts are generated, and the 7.0 - 7.3 scripts get their shared sections, from
 the sources in [`tools/build`](tools/build). Change the sources there and run `tools/build/build_all.sh`, instead

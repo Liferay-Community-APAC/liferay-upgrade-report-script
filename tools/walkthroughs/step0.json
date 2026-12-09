@@ -1,0 +1,551 @@
+{
+ "voice": "af_heart",
+ "speed": 1.1,
+ "site": "Liferay Upgrade Program",
+ "strings": {
+  "inWorkbook": "Open step 0",
+  "openStep": "Open step 0 on the Liferay Upgrade Program page"
+ },
+ "walkthroughs": [
+  {
+   "id": "step0-manual",
+   "title": "Step 0: Find your version manually",
+   "intro": "Where Liferay shows its edition and version, and how to select it on the Liferay Upgrade Program page. The screens are from Liferay DXP 2026.Q4; the menus for older versions are at the end.",
+   "chapters": [
+    [
+     "Start",
+     "intro"
+    ],
+    [
+     "Server Administration",
+     "menu"
+    ],
+    [
+     "Select",
+     "select"
+    ],
+    [
+     "Older versions",
+     "older"
+    ]
+   ],
+   "scenes": [
+    {
+     "id": "intro",
+     "chip": "Step 0",
+     "title": "Find your version manually",
+     "say": "Step zero. Before you pick a script, find out which Liferay version you have. It takes about a minute, and changes nothing.",
+     "cap": "Step 0. Before you pick a script, find out which Liferay version you have. It takes about a minute, and changes nothing.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "Sign in as an administrator",
+       "Open Server Administration",
+       "Read the version at the top",
+       "Select it on this page"
+      ]
+     },
+     "side": [
+      {
+       "label": "Shown here",
+       "html": "Liferay DXP 2026.Q4. The menus for older versions are at the end."
+      }
+     ]
+    },
+    {
+     "id": "menu",
+     "chip": "Step 0",
+     "title": "Open the Global Menu",
+     "say": "Sign in to Liferay as an administrator. In 7.4 and the quarterly releases, click the Global Menu, the grid icon at the top right.",
+     "cap": "Sign in to Liferay as an administrator. In 7.4 and the Quarterly Releases, click the Global Menu, the grid icon at the top right.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "l-home",
+        0
+       ]
+      ],
+      "hl": [
+       0.955,
+       0.008,
+       0.996,
+       0.07
+      ],
+      "at": 0.55,
+      "tag": "Liferay · signed in as an administrator",
+      "zoom": [
+       0.97,
+       0.04
+      ]
+     },
+     "side": [
+      {
+       "label": "Where",
+       "html": "<i>Global Menu</i> (grid icon, top right)"
+      }
+     ]
+    },
+    {
+     "id": "cp",
+     "chip": "Step 0",
+     "title": "Open the Control Panel",
+     "say": "Then click Control Panel.",
+     "cap": "Then click Control Panel.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "l-menu",
+        0
+       ]
+      ],
+      "hl": [
+       0.812,
+       0.275,
+       0.99,
+       0.337
+      ],
+      "at": 0.3,
+      "tag": "Global Menu",
+      "zoom": [
+       1.0,
+       0.3
+      ]
+     },
+     "side": [
+      {
+       "label": "Where",
+       "html": "<i>Global Menu</i> → <i>Control Panel</i>"
+      }
+     ]
+    },
+    {
+     "id": "sa",
+     "chip": "Step 0",
+     "title": "Open Server Administration",
+     "say": "Under System, click Server Administration.",
+     "cap": "Under System, click Server Administration.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "l-cp",
+        0
+       ]
+      ],
+      "hl": [
+       0.512,
+       0.476,
+       0.738,
+       0.553
+      ],
+      "at": 0.3,
+      "tag": "Control Panel"
+     },
+     "side": [
+      {
+       "label": "Where",
+       "html": "<i>Control Panel</i> → <i>System</i> → <i>Server Administration</i>"
+      }
+     ]
+    },
+    {
+     "id": "read",
+     "chip": "Step 0",
+     "title": "Read the version",
+     "say": "The version is at the top of the page, in the Info box. Here, it says Liferay Digital Experience Platform, twenty twenty-six, Q4 point 1.",
+     "cap": "The version is at the top of the page, in the Info box. Here, it says Liferay Digital Experience Platform 2026.Q4.1.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "l-sa",
+        0
+       ]
+      ],
+      "hl": [
+       0.275,
+       0.262,
+       0.975,
+       0.345
+      ],
+      "at": 0.3,
+      "tag": "Control Panel → Server Administration",
+      "zoom": [
+       0.55,
+       0.3
+      ]
+     },
+     "side": [
+      {
+       "label": "Also in the log",
+       "html": "The same text is printed when Liferay starts: look for <code>Starting Liferay</code>."
+      }
+     ]
+    },
+    {
+     "id": "select",
+     "chip": "Step 0",
+     "title": "Select it on this page",
+     "say": "Back on this page, select the matching version in the list. Here, Liferay DXP twenty twenty-six, Q4. The script for it is shown below the list.",
+     "cap": "Back on this page, select the matching version in the list. Here, Liferay DXP 2026.Q4. The script for it is shown below the list.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w-select",
+        0
+       ],
+       [
+        "w-selected",
+        0.4
+       ]
+      ],
+      "hl": [
+       0.214,
+       0.598,
+       0.821,
+       0.78
+      ],
+      "hlImg": 1,
+      "at": 0.55,
+      "tag": "Liferay Upgrade Program · step 0",
+      "zoom": [
+       0.5,
+       0.69
+      ]
+     },
+     "side": [
+      {
+       "label": "Examples",
+       "html": "<code>2026.Q4.1</code> → <b>Liferay DXP 2026.Q4</b><br><code>2025.Q1.29 LTS</code> → <b>Liferay DXP 2025.Q1 LTS</b><br><code>7.4.13 Update 92</code> → <b>Liferay DXP 7.4</b>"
+      }
+     ]
+    },
+    {
+     "id": "older",
+     "chip": "Step 0",
+     "title": "Older versions",
+     "say": "On older versions, the menus are different. The table in step zero shows where to find Server Administration on 6.1, 6.2, and seven point oh to 7.3.",
+     "cap": "On older versions, the menus are different. The table in step 0 shows where to find Server Administration on 6.1, 6.2, and 7.0 to 7.3.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w-manual",
+        0
+       ]
+      ],
+      "hl": [
+       0.231,
+       0.394,
+       0.821,
+       0.719
+      ],
+      "at": 0.35,
+      "tag": "Liferay Upgrade Program · step 0"
+     },
+     "side": [
+      {
+       "label": "Another language?",
+       "html": "Menus are named in English here. Look for the same menus in your Liferay's language."
+      }
+     ]
+    },
+    {
+     "id": "next",
+     "chip": "Step 0",
+     "title": "Next: run the script",
+     "say": "That's step zero. With your version selected, step one gives you the script to copy, and run on your test environment.",
+     "cap": "That's step 0. With your version selected, step 1 gives you the script to copy, and run on your UAT or test environment.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "Your version is selected",
+       "Step 1: copy the script and run it on UAT"
+      ]
+     },
+     "side": [
+      {
+       "label": "Next",
+       "html": "Step 1: Run the script on UAT"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "step0-script",
+   "title": "Step 0: Use the version check script",
+   "intro": "How to run the read-only version check script in the Script console, and paste its result on the Liferay Upgrade Program page. The screens are from Liferay DXP 2026.Q4.",
+   "chapters": [
+    [
+     "Start",
+     "intro"
+    ],
+    [
+     "Copy",
+     "copy"
+    ],
+    [
+     "Run",
+     "tab"
+    ],
+    [
+     "Result",
+     "output"
+    ]
+   ],
+   "scenes": [
+    {
+     "id": "intro",
+     "chip": "Step 0",
+     "title": "Use the version check script",
+     "say": "Step zero, with the version check script. It's read only. You run it once in the Script console, and it tells you which upgrade script to use.",
+     "cap": "Step 0, with the version check script. It's read-only. You run it once in the Script console, and it tells you which upgrade script to use.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "Copy the version check",
+       "Paste it in the Script console",
+       "Execute it",
+       "Paste the Script line on this page"
+      ]
+     },
+     "side": [
+      {
+       "label": "Read-only",
+       "html": "It reads the edition and version, and changes nothing."
+      }
+     ]
+    },
+    {
+     "id": "copy",
+     "chip": "Step 0",
+     "title": "Copy the version check",
+     "say": "On this page, open the tab Use the version check script, and click Copy version check. The button changes to Copied.",
+     "cap": "On this page, open the tab Use the version check script, and click Copy version check. The button changes to Copied.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w-script",
+        0
+       ],
+       [
+        "w-copied",
+        0.5
+       ]
+      ],
+      "hl": [
+       0.476,
+       0.307,
+       0.622,
+       0.369
+      ],
+      "hlImg": 1,
+      "at": 0.55,
+      "tag": "Liferay Upgrade Program · step 0",
+      "zoom": [
+       0.55,
+       0.34
+      ]
+     },
+     "side": [
+      {
+       "label": "Button",
+       "html": "<i>Copy version check</i>"
+      }
+     ]
+    },
+    {
+     "id": "tab",
+     "chip": "Step 0",
+     "title": "Open the Script tab",
+     "say": "In Liferay, open Server Administration, as in the other walkthrough, then the Script tab.",
+     "cap": "In Liferay, open Server Administration, as in the other walkthrough, then the Script tab.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "l-sa",
+        0
+       ]
+      ],
+      "hl": [
+       0.259,
+       0.153,
+       0.316,
+       0.198
+      ],
+      "at": 0.5,
+      "tag": "Control Panel → Server Administration",
+      "zoom": [
+       0.29,
+       0.18
+      ]
+     },
+     "side": [
+      {
+       "label": "Other versions",
+       "html": "Step 1 explains where the Script console is on your version."
+      }
+     ]
+    },
+    {
+     "id": "paste",
+     "chip": "Step 0",
+     "title": "Paste the script",
+     "say": "Paste the version check into the Script box, replacing what's there. The language is Groovy.",
+     "cap": "Paste the version check into the Script box, replacing what's there. The language is Groovy.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "s-pasted",
+        0
+       ]
+      ],
+      "hl": [
+       0.279,
+       0.561,
+       0.971,
+       0.7
+      ],
+      "at": 0.3,
+      "tag": "Server Administration → Script",
+      "zoom": [
+       0.62,
+       0.63
+      ]
+     },
+     "side": [
+      {
+       "label": "Language",
+       "html": "<b>Groovy</b>"
+      }
+     ]
+    },
+    {
+     "id": "execute",
+     "chip": "Step 0",
+     "title": "Click Execute",
+     "say": "On recent versions, type the characters from the picture into Text Verification. Then click Execute.",
+     "cap": "On recent versions, type the characters from the picture into Text Verification. Then click Execute.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "s-pasted",
+        0
+       ]
+      ],
+      "hl": [
+       0.279,
+       0.731,
+       0.971,
+       0.998
+      ],
+      "at": 0.25,
+      "tag": "Server Administration → Script"
+     },
+     "side": [
+      {
+       "label": "No picture?",
+       "html": "Older versions have no Text Verification: just click <i>Execute</i>."
+      }
+     ]
+    },
+    {
+     "id": "output",
+     "chip": "Step 0",
+     "title": "Read the output",
+     "say": "The output shows the release, the edition and the version. The last line names the script to use.",
+     "cap": "The output shows the release, the edition and the version. The last line names the script to use.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "l-out",
+        0
+       ]
+      ],
+      "hl": [
+       0.256,
+       0.79,
+       0.76,
+       0.925
+      ],
+      "at": 0.3,
+      "tag": "Server Administration → Script → Output",
+      "zoom": [
+       0.5,
+       1.0
+      ]
+     },
+     "side": [
+      {
+       "label": "Example",
+       "html": "<code>Script: dxp_2026_q4/dxp_2026_q4-all.groovy</code>"
+      }
+     ]
+    },
+    {
+     "id": "line",
+     "chip": "Step 0",
+     "title": "Paste the Script line",
+     "say": "Copy the Script line, and paste it into the box on this page. The matching version is selected for you.",
+     "cap": "Copy the Script line, and paste it into the box on this page. The matching version is selected for you.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w-pasted",
+        0
+       ]
+      ],
+      "hl": [
+       0.214,
+       0.498,
+       0.821,
+       0.637
+      ],
+      "at": 0.35,
+      "tag": "Liferay Upgrade Program · step 0",
+      "zoom": [
+       0.5,
+       0.57
+      ]
+     },
+     "side": [
+      {
+       "label": "Or",
+       "html": "Select the version in the list yourself."
+      }
+     ]
+    },
+    {
+     "id": "next",
+     "chip": "Step 0",
+     "title": "Next: run the script",
+     "say": "That's step zero. With your version selected, step one gives you the script to copy, and run on your test environment.",
+     "cap": "That's step 0. With your version selected, step 1 gives you the script to copy, and run on your UAT or test environment.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "Your version is selected",
+       "Step 1: copy the script and run it on UAT"
+      ]
+     },
+     "side": [
+      {
+       "label": "Next",
+       "html": "Step 1: Run the script on UAT"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
