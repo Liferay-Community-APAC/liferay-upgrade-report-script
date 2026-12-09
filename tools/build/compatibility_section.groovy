@@ -413,7 +413,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                     found ? "Portal properties that moved to System / Instance Settings in recent releases:\n${found.collect { " - ${it}" }.join('\n')}" :
                             "None of the known moved portal properties are set (checked portal-*.properties in liferay.home and LIFERAY_* environment variables)")
             if (found) {
-                issues << "Breaking change: ${found.size()} moved portal properties".toString()
+                issues << "Breaking change: portal properties moved to System / Instance Settings (properties: ${found.size()})".toString()
             }
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_breaking_moved_properties_count', '', "n/a - ${t}")
@@ -472,7 +472,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                 println UASUtils.toCSVLine('compat_breaking_configurations_count', found.size(),
                         found ? found.collect { " - ${it}" }.join('\n') : 'No configurations affected by known breaking changes (2026.Q1: Data Cleanup / Data Removal, Amazon S3 store settings; 2026.Q4: Virtual Instance Migration, XML Sitemap regeneration schedule)')
                 if (found) {
-                    issues << "Breaking change: ${found.size()} configurations to review".toString()
+                    issues << "Breaking change: configurations removed or changed in 2026.Q1 / 2026.Q4 (items: ${found.size()})".toString()
                 }
             }
         } catch (Throwable t) {
@@ -524,7 +524,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                     (found ? "Custom portlets built with frameworks that need a Jakarta EE version from 2025.Q3 (PortletMVC4Spring 6.x, new Liferay Faces release):\n" +
                             found.collect { " - ${it}" }.join('\n') : 'No PortletMVC4Spring / Spring Portlet MVC or Liferay Faces (JSF) portlets found'))
             if (found) {
-                issues << "Breaking change: ${found.size()} PortletMVC4Spring / JSF portlets".toString()
+                issues << "Breaking change: PortletMVC4Spring / JSF portlets that need a Jakarta EE version (portlets: ${found.size()})".toString()
             }
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_breaking_portlet_frameworks_count', '', "n/a - ${t}")
