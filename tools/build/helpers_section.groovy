@@ -89,6 +89,13 @@ def uasGuard(List<String> keys, Closure body) {
 
 def uasTimed(Map<String, Object> timings, String name, Closure body) {
     long start = System.currentTimeMillis()
+    // progress shown while the report runs in the background (see uasRunReportInBackground)
+    def job = binding.hasVariable('uasJob') ? binding.getVariable('uasJob') : null
+    if (job instanceof Map) {
+        job['section'] = name
+        job['sectionIndex'] = timings.size() + 1
+        job['sectionStarted'] = start
+    }
     try {
         body()
     } catch (Throwable t) {

@@ -367,13 +367,6 @@
             <span class="hint">Replaces site names, URLs, instance names, host names, e-mail addresses, the database location and installation paths with placeholders such as <code>site-1</code>. All counts stay the same.</span>
           </div>
         </div>
-        <div class="toggle">
-          <input type="checkbox" id="background">
-          <div data-i18n="257d1ad0">
-            <label for="background">Run in the background (if the run ends with a time-out error)</label>
-            <span class="hint">On large installations, a proxy or load balancer in front of Liferay can stop the run with a time-out error. With this option, the first run only starts the report on the server. Click <strong>Execute</strong> again a few minutes later with the same script: it shows the progress or, once it is finished, the report. In a cluster, use the same node both times.</span>
-          </div>
-        </div>
         <div class="row" data-i18n="398287de">
           <button type="button" class="primary" id="copyScript" disabled>Copy script</button>
           <button type="button" id="downloadScript" disabled>Download script</button>
@@ -385,7 +378,7 @@
           <li data-i18n="796c6005">Open <span id="consolePath">Server Administration (see step 0)</span> and select the <strong>Script</strong> tab.</li>
           <li data-i18n="b9781eba">Set <strong>Language</strong> to <strong>Groovy</strong>, delete the sample code and paste the script.</li>
           <li data-i18n="610972ff">If the Script tab shows an image with a <strong>Text Verification</strong> field (recent Liferay DXP patches), type the characters from the image into it. It is asked each time you click <strong>Execute</strong>.</li>
-          <li data-i18n="4565ca19">Click <strong>Execute</strong> and wait until the page reloads. On large installations this can take a few minutes; don't click again. If it ends with a time-out error, switch on <strong>Run in the background</strong> above, copy the script again and run it.</li>
+          <li data-i18n="fee81019">Click <strong>Execute</strong> and wait until the page reloads (up to about half a minute). On large installations the <strong>Output</strong> then says that the report is still running in the background: wait a few minutes and click <strong>Execute</strong> again with the same script until the report appears. In a cluster, stay on the same server.</li>
           <li data-i18n="6361fa07">The result appears in the <strong>Output</strong> box. It starts with <code>"Key", "Value", "Description"</code> and ends with lines starting with <code>"uas_</code>.</li>
         </ol>
         <details>
@@ -715,16 +708,8 @@
         if (flagged === text) throw new Error('this script has no privacy option');
         text = flagged;
       }
-      if ($('background').checked) {
-        var bg = text.replace(/^def UAS_RUN_IN_BACKGROUND = false\s*$/m, 'def UAS_RUN_IN_BACKGROUND = true');
-        if (bg === text) throw new Error('this script has no background option');
-        text = bg;
-      }
       return text;
     });
-  }
-  function backgroundNote() {
-    return $('background').checked ? (LANG === 'ja' ? '' : ' ') + t('js.background_on', 'Background option on: the first run only starts the report. Click <strong>Execute</strong> again a few minutes later to get it.') : '';
   }
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -750,18 +735,17 @@
   $('copyScript').addEventListener('click', function () {
     preparedScript().then(function (text) { return copyText(text).then(function () {
       status($('scriptStatus'), 'ok', $('privacy').checked ?
-        t('js.copied_privacy', 'Copied <code>{file}</code> with the privacy option switched on. Paste it into the Script console.', { file: fileOf(current.id) }) + backgroundNote() :
-        t('js.copied', 'Copied <code>{file}</code>. Paste it into the Script console.', { file: fileOf(current.id) }) + backgroundNote());
+        t('js.copied_privacy', 'Copied <code>{file}</code> with the privacy option switched on. Paste it into the Script console.', { file: fileOf(current.id) }) :
+        t('js.copied', 'Copied <code>{file}</code>. Paste it into the Script console.', { file: fileOf(current.id) }));
     }); }).catch(scriptError);
   });
   $('downloadScript').addEventListener('click', function () {
     preparedScript().then(function (text) {
       download(current.id + '-all.groovy', text);
-      status($('scriptStatus'), 'ok', t('js.downloaded', 'Downloaded. Open the file, copy all of it and paste it into the Script console.') + backgroundNote());
+      status($('scriptStatus'), 'ok', t('js.downloaded', 'Downloaded. Open the file, copy all of it and paste it into the Script console.'));
     }).catch(scriptError);
   });
   $('privacy').addEventListener('change', function () { clearStatus($('scriptStatus')); });
-  $('background').addEventListener('change', function () { clearStatus($('scriptStatus')); });
   $('copyIdentify').addEventListener('click', function () {
     var btn = this;
     var label = btn.textContent;

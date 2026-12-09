@@ -11,12 +11,12 @@ def UAS_MASK_PRIVATE_DATA = false
 // ---------------------------------------------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------------------------------------------
-// BACKGROUND OPTION
-// Set to true if running the script ends with a time-out error. On large installations the run can take longer
-// than a proxy or load balancer in front of Liferay allows for one request. The report then runs in the background
-// on this server: run the script again (with this option still true) after a few minutes to see the progress and,
-// once it is finished, the report. In a cluster, run it on the same node both times.
-def UAS_RUN_IN_BACKGROUND = false
+// WAITING TIME
+// The report runs in the background on this server, and clicking Execute waits up to this many seconds for it. On
+// large installations it takes longer: the Output then says that the report is still running, and clicking Execute
+// again a few minutes later shows the progress or, once it is finished, the report. Lower this value only if a
+// proxy or load balancer in front of Liferay ends requests in less than 30 seconds.
+def UAS_WAIT_SECONDS = 25
 // ---------------------------------------------------------------------------------------------------------------
 
 // the @...@ tokens can in theory contain ' or ", so use a safe way to write these as Groovy String literals
@@ -2018,77 +2018,221 @@ def uasQueryRowEstimates(java.sql.Connection connection) {
     return estimates
 }
 
-// Background option (UAS_RUN_IN_BACKGROUND): runs the report in a background thread of this server and keeps the
-// output in memory; the next run of the script shows the progress or, once it is finished, the report.
-// Nothing is written to the database or to files.
-def uasRunInBackground(Closure report, Map metadata) {
-    def jobs = System.getProperties()
-    String key = 'uas.background.' + metadata['sourceSetLabel']
-    def job = jobs.get(key)
-    if (job instanceof Map && job['status'] == 'running') {
-        long seconds = (System.currentTimeMillis() - ((Date) job['started']).getTime()).intdiv(1000)
+// Report run: the report runs in a background thread of this server and this request waits up to UAS_WAIT_SECONDS
+// for it, so that a proxy or load balancer in front of Liferay cannot end it with a time-out error. When it is
+// finished in time, the Output shows the report as usual. Otherwise the Output says that it is still running, and
+// the next runs of the script show the progress or, once it is finished, the report (shown again on every run for
+// one hour after it finished). Nothing is written to the database or to files: the report is kept in memory.
+def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount) {
+    def pageOut = binding.hasVariable('out') ? binding.getVariable('out') : null
+    def say = { text ->
+        if (pageOut != null) {
+            pageOut.print(text.toString())
+            pageOut.flush()
+        } else {
+            print(text.toString())
+        }
+    }
+    def duration = { long millis ->
+        long seconds = Math.max(0L, millis).intdiv(1000L)
+        if (seconds < 60L) {
+            return "${seconds} seconds"
+        }
+        if (seconds < 3600L) {
+            return "${seconds.intdiv(60L)} min ${seconds % 60L} s"
+        }
+        return "${seconds.intdiv(3600L)} h ${String.format('%02d', (seconds % 3600L).intdiv(60L))} min"
+    }
+    def labels = ['1_infra': 'infrastructure', '1_hosting': 'hosting', '1_compatibility': 'compatibility', '2_data': 'data',
+                  '3_database_info': 'database', '4_custom_code': 'custom code', '5_new_items': 'new items',
+                  '6_deprecations': 'deprecations', '7_additional_info': 'additional information', 'ce_edition': 'CE edition']
+
+    def props = System.getProperties()
+    String key = 'uas.report.' + metadata['sourceSetLabel'] + ' ' + metadata['projectVersion']
+    String options = masked ? 'ON' : 'OFF'
+    String server = 'this server'
+    if (!masked) {
+        try {
+            server = java.net.InetAddress.getLocalHost().getHostName()
+        } catch (Throwable ignored) {
+        }
+    }
+    long now = System.currentTimeMillis()
+    long keepMillis = 3600000L
+    Map job = null
+    boolean started = false
+    synchronized (props) {
+        def holder = props.get(key)
+        def existing = (holder instanceof Object[] && ((Object[]) holder).length == 1) ? ((Object[]) holder)[0] : null
+        if (existing instanceof Map) {
+            job = (Map) existing
+            if (job['status'] == 'done' && (now - (job['finished'] as long) > keepMillis || job['options'] != options)) {
+                props.remove(key)
+                job = null
+            }
+        }
+        if (job == null) {
+            job = java.util.Collections.synchronizedMap([status: 'running', started: now, options: options, server: server,
+                    output: new StringWriter(), section: '', sectionIndex: 0, sectionStarted: now, lastLength: 0, lastGrowth: now])
+            // Kept in an Object[] so that Server Administration > Properties > System Properties does not list the report
+            props.put(key, [job] as Object[])
+            started = true
+        }
+    }
+
+    def progress = { boolean withLastItem ->
         def lines = job['output'].toString().readLines()
         def lastKey = lines.reverse().find { it.startsWith('"') }?.tokenize('"')?.find()
-        println "The upgrade assessment report is still running in the background on this server (started ${seconds} seconds ago, " +
-                "${lines.size()} lines so far${lastKey ? ', last item: ' + lastKey : ''})."
-        println "Run the script again in a few minutes to get the report."
+        int index = job['sectionIndex'] as int
+        String text
+        if (sectionCount > 0 && index > 0) {
+            text = "section ${Math.min(index, sectionCount)} of ${sectionCount} (${labels[job['section']] ?: job['section']})"
+            if (withLastItem && lastKey) {
+                text += ", last item: ${lastKey}"
+            }
+        } else {
+            text = "${lines.size()} lines so far${lastKey ? ', last item: ' + lastKey : ''}"
+        }
+        return text
+    }
+
+    if (job['options'] != options) {
+        say("""A report started with different options is still running on this server, so this script does not show it:
+
+  Running report:  private data masking ${job['options']}, started ${duration(now - (job['started'] as long))} ago, ${progress(false)}
+  This script:     private data masking ${options}
+
+What to do: wait a few minutes, then click Execute again with this script. Once the earlier run has
+finished, it is discarded and a new run with masking ${options == 'ON' ? 'on' : 'off'} starts.
+""")
         return
     }
-    if (job instanceof Map && job['status'] == 'done') {
-        jobs.remove(key)
-        print job['output'].toString()
+
+    if (started) {
+        def loadClass = { String name ->
+            try {
+                return this.getClass().getClassLoader().loadClass(name)
+            } catch (Throwable ignored) {
+                return null
+            }
+        }
+        def companyThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.CompanyThreadLocal') ?:
+                loadClass('com.liferay.portal.security.auth.CompanyThreadLocal')
+        def principalThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.PrincipalThreadLocal') ?:
+                loadClass('com.liferay.portal.security.auth.PrincipalThreadLocal')
+        def permissionThreadLocal = loadClass('com.liferay.portal.kernel.security.permission.PermissionThreadLocal') ?:
+                loadClass('com.liferay.portal.security.permission.PermissionThreadLocal')
+        def companyId = null
+        def userName = null
+        def permissionChecker = null
+        try { companyId = companyThreadLocal?.getCompanyId() } catch (Throwable ignored) {}
+        try { userName = principalThreadLocal?.getName() } catch (Throwable ignored) {}
+        try { permissionChecker = permissionThreadLocal?.getPermissionChecker() } catch (Throwable ignored) {}
+        def contextClassLoader = Thread.currentThread().getContextClassLoader()
+        def script = this
+        def thread = new Thread({
+            Thread.currentThread().setContextClassLoader(contextClassLoader)
+            try { if (companyId != null) companyThreadLocal.setCompanyId(companyId) } catch (Throwable ignored) {}
+            try { if (userName != null) principalThreadLocal.setName(userName) } catch (Throwable ignored) {}
+            try { if (permissionChecker != null) permissionThreadLocal.setPermissionChecker(permissionChecker) } catch (Throwable ignored) {}
+            def writer = new PrintWriter(job['output'] as Writer, true)
+            script.getBinding().setVariable('uasJob', job)
+            script.getBinding().setVariable('out', writer)
+            try {
+                report()
+            } catch (Throwable t) {
+                writer.println "UAS ERROR: the report run failed: ${t}"
+            } finally {
+                writer.flush()
+                job['finished'] = System.currentTimeMillis()
+                job['status'] = 'done'
+                job.remove('thread')
+            }
+        } as Runnable, 'uas-upgrade-assessment')
+        thread.setDaemon(true)
+        job['thread'] = thread
+        thread.start()
+    }
+
+    // Wait up to waitSeconds for the report (on every run, so that a run shortly before the end gets the report)
+    long deadline = now + Math.max(0, waitSeconds) * 1000L
+    while (job['status'] != 'done' && System.currentTimeMillis() < deadline) {
+        long slice = Math.max(1L, Math.min(500L, deadline - System.currentTimeMillis()))
+        def thread = job['thread']
+        try {
+            if (thread instanceof Thread) {
+                ((Thread) thread).join(slice)
+            } else {
+                Thread.sleep(slice)
+            }
+        } catch (InterruptedException ignored) {
+            break
+        }
+    }
+
+    if (job['status'] == 'done') {
+        say(job['output'].toString())
+        if (started) {
+            // finished within this request: shown once, as without the background run
+            synchronized (props) {
+                def holder = props.get(key)
+                if (holder instanceof Object[] && ((Object[]) holder).length == 1 && ((Object[]) holder)[0].is(job)) {
+                    props.remove(key)
+                }
+            }
+        } else {
+            long finished = job['finished'] as long
+            def formatTime = { long millis, String pattern -> new Date(millis).format(pattern) }
+            say(UASUtils.toCSVLine('uas_run', 'background',
+                    "Ran in the background on ${job['server']}: finished at ${formatTime(finished, 'yyyy-MM-dd HH:mm Z')} after ${duration(finished - (job['started'] as long))}.\n" +
+                    "Shown again on every click until ${formatTime(finished + keepMillis, 'HH:mm Z')} (one hour after it finished); a click after that starts a new run.") + '\n')
+        }
         return
     }
 
-    def output = new StringWriter()
-    job = java.util.Collections.synchronizedMap([status: 'running', started: new Date(), output: output])
-    jobs.put(key, job)
-
-    def loadClass = { String name ->
-        try {
-            return this.getClass().getClassLoader().loadClass(name)
-        } catch (Throwable ignored) {
-            return null
-        }
+    now = System.currentTimeMillis()
+    int length = job['output'].toString().length()
+    if (length != (job['lastLength'] as int)) {
+        job['lastLength'] = length
+        job['lastGrowth'] = now
     }
-    def companyThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.CompanyThreadLocal') ?:
-            loadClass('com.liferay.portal.security.auth.CompanyThreadLocal')
-    def principalThreadLocal = loadClass('com.liferay.portal.kernel.security.auth.PrincipalThreadLocal') ?:
-            loadClass('com.liferay.portal.security.auth.PrincipalThreadLocal')
-    def permissionThreadLocal = loadClass('com.liferay.portal.kernel.security.permission.PermissionThreadLocal') ?:
-            loadClass('com.liferay.portal.security.permission.PermissionThreadLocal')
-    def companyId = null
-    def userName = null
-    def permissionChecker = null
-    try { companyId = companyThreadLocal?.getCompanyId() } catch (Throwable ignored) {}
-    try { userName = principalThreadLocal?.getName() } catch (Throwable ignored) {}
-    try { permissionChecker = permissionThreadLocal?.getPermissionChecker() } catch (Throwable ignored) {}
-    def contextClassLoader = Thread.currentThread().getContextClassLoader()
-    def script = this
+    long elapsed = now - (job['started'] as long)
+    long idle = now - Math.max(job['lastGrowth'] as long, job['sectionStarted'] as long)
+    if (elapsed >= 2L * 3600000L && idle >= 3600000L) {
+        say("""The upgrade assessment report has been running for ${duration(elapsed)} and has not moved on for
+${duration(idle)}. It may be stuck, for example waiting for the database.
 
-    println "The upgrade assessment report has started in the background on this server (UAS_RUN_IN_BACKGROUND = true)."
-    println "Run the script again in a few minutes: it then shows the progress or, once it is finished, the report."
-    println "In a cluster, run it on the same node both times."
+  Started:   ${new Date(job['started'] as long).format('yyyy-MM-dd HH:mm Z')}
+  Progress:  ${progress(true)}
+  Server:    ${job['server']}
 
-    def thread = new Thread({
-        Thread.currentThread().setContextClassLoader(contextClassLoader)
-        try { if (companyId != null) companyThreadLocal.setCompanyId(companyId) } catch (Throwable ignored) {}
-        try { if (userName != null) principalThreadLocal.setName(userName) } catch (Throwable ignored) {}
-        try { if (permissionChecker != null) permissionThreadLocal.setPermissionChecker(permissionChecker) } catch (Throwable ignored) {}
-        def writer = new PrintWriter(output, true)
-        script.getBinding().setVariable('out', writer)
-        try {
-            report()
-        } catch (Throwable t) {
-            writer.println "UAS ERROR: the background run failed: ${t}"
-        } finally {
-            writer.flush()
-            job['finished'] = new Date()
-            job['status'] = 'done'
-        }
-    } as Runnable, 'uas-upgrade-assessment')
-    thread.setDaemon(true)
-    thread.start()
+What to do: copy this message and send it to Liferay. A restart of this server stops the run; after that,
+clicking Execute starts a new one.
+""")
+    } else if (started) {
+        say("""The upgrade assessment report is still running. Nothing is wrong: on large installations the report takes
+longer than one page request is allowed, so it continues in the background on this server.
+
+  Started:   ${duration(elapsed)} ago
+  Progress:  ${progress(false)}
+  Server:    ${job['server']}
+
+What to do: wait a few minutes, then click Execute again with the same script. You then see the progress
+or, once it is finished, the full report.
+  - If a Text Verification image is shown, type its characters again before you click Execute.
+  - In a cluster, make sure you are on the same server (${job['server']}).
+  - Nothing is written to the database or to files.
+""")
+    } else {
+        say("""The upgrade assessment report is still running in the background on this server.
+
+  Started:   ${duration(elapsed)} ago
+  Progress:  ${progress(false)}
+  Server:    ${job['server']}
+
+What to do: wait a few minutes, then click Execute again with the same script.
+""")
+    }
 }
 
 // END included '_uas_large_installations.groovy'
@@ -2096,7 +2240,7 @@ def uasRunInBackground(Closure report, Map metadata) {
 // invoke the topic scripts' wrapper functions                         
 import groovy.time.TimeCategory 
 import groovy.time.TimeDuration
-// BEGIN report run (UAS_RUN_IN_BACKGROUND)
+// BEGIN report run (in the background, see UAS_WAIT_SECONDS)
 def uasRunReport = {
 uasInitPrivacy(UAS_MASK_PRIVATE_DATA)
 
@@ -2131,10 +2275,6 @@ println """\
 // END common/_combined-footer.groovy
 }
 
-if (UAS_RUN_IN_BACKGROUND) {
-    uasRunInBackground(uasRunReport, uasMetadata)
-} else {
-    uasRunReport()
-}
-// END report run (UAS_RUN_IN_BACKGROUND)
+uasRunReportInBackground(uasRunReport, uasMetadata, UAS_MASK_PRIVATE_DATA, UAS_WAIT_SECONDS, 0)
+// END report run (in the background, see UAS_WAIT_SECONDS)
 

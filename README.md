@@ -15,8 +15,8 @@ page, or add `?lang=de`, `es`, `fr`, `it`, `pt` or `ja` to the link.
 > - The scripts are **read-only**: they only read configuration and count records. They do not change data or settings.
 > - Run them on a **UAT / test environment only, never on production**. Use a UAT copy that is as close to production
 >   as possible (same version, a recent copy of the database and document library, the same custom plugins).
-> - On a large database the script can take several minutes. Run it outside busy hours. If it ends with a
->   time-out error, use the background option (see Step 1).
+> - On a large database the script can take several minutes. Run it outside busy hours. It runs in the background
+>   on the server, so it cannot end with a time-out error: see Step 1.
 > - You run these scripts **at your own risk**.
 
 The Liferay upgrade program has five phases:
@@ -134,17 +134,19 @@ A Quarterly Release script works for every patch of that quarter (for example `d
      placeholder every time the same value appears). All counts stay the same, and the output contains
      `"uas_private_data_masked", "true"`. Names of custom code (portlets, plugins, modules, themes, object
      definitions) are not masked, because Liferay needs them to assess the upgrade.
-   - **Optional, large installations:** if running the script ends with a time-out error (a proxy or load
-     balancer in front of Liferay allows each request only a limited time), change
-     `def UAS_RUN_IN_BACKGROUND = false` to `def UAS_RUN_IN_BACKGROUND = true` near the top of the pasted script.
-     The report then runs in the background on the server: the first run only confirms that it started. Wait a
-     few minutes, then click **Execute** again with the same script: it shows the progress or, once it is
-     finished, the full report. In a cluster, run it on the same node both times. Nothing is written to the
-     database or to files; the report is kept in memory until you get it.
 4. If the Script tab shows an image with a **Text Verification** field (recent Liferay DXP patches, for example
    2026.Q1.15, 2026.Q3.10 and 2026.Q4.1), type the characters from the image into it. It is asked each time you
-   click **Execute**, including the second run of the background option.
-5. Click **Execute** and wait until the page reloads. Don't click again or close the page while it runs.
+   click **Execute**.
+5. Click **Execute** and wait until the page reloads (up to about half a minute). The report runs in the background
+   on the server, and the page waits up to 25 seconds for it (`UAS_WAIT_SECONDS` near the top of the script), so a
+   proxy or load balancer in front of Liferay cannot end it with a time-out error.
+   - Most installations get the report straight away.
+   - On large installations the **Output** says that the report is still running, with the section it has reached
+     and the server name. Wait a few minutes and click **Execute** again with the same script, until the report
+     appears. Its last line, `uas_run`, says when it finished. In a cluster, stay on the same server.
+   - A report that finished in the background is shown again on every click for one hour; a click after that starts
+     a new run. Nothing is written to the database or to files: the report is kept in memory on the server.
+   - If a run has not moved on for an hour, the **Output** says it may be stuck. Send that message to Liferay.
 6. The result appears in the **Output** box below the script. It starts with `"Key", "Value", "Description"` and
    ends with lines starting with `"uas_`.
 

@@ -18,6 +18,8 @@ tools/build/build_all.sh
 | `compatibility_section.groovy` | the `1_compatibility` section (support lifecycle, compatibility matrix, detectable breaking changes) of all scripts, 6.1 and later (via `add_section.py`). Update the dates and matrix when a new release or matrix is published |
 | `ce_section.groovy` | the CE-only section of the `ce_*` scripts (via `gen_ce.py`, from the matching EE / DXP script) |
 | `harden.py` | applies the shared sections and robustness fixes to the template and to `dxp_7_0` - `dxp_7_3` (idempotent) |
+| `scale.py` | row estimates for very large tables and the background report run (`uasRunReportInBackground`, `UAS_WAIT_SECONDS`) in all scripts |
+| `sections.py` | sets the section count used in the progress messages of the background report run ("section 4 of 9") |
 
 `build_all.sh` can be run any number of times: a second run does not change any file.
 
