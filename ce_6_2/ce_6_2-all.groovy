@@ -1869,7 +1869,8 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine('compat_breaking_moved_properties_count', '', "n/a - ${t}")
         }
 
-        // 8b. Configurations removed or changed in 2026.Q1 (Data Cleanup / Removal, Amazon S3 store on AWS SDK 2)
+        // 8b. Configurations removed or changed in 2026.Q1 (Data Cleanup / Removal, Amazon S3 store on AWS SDK 2) and
+        //     2026.Q4 (Virtual Instance Migration, XML Sitemap regeneration schedule)
         try {
             if (bundleContext == null) {
                 println UASUtils.toCSVLine('compat_breaking_configurations_count', '', 'n/a - OSGi configuration not available in this release')
@@ -1884,6 +1885,25 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                             if (configurationAdmin.listConfigurations("(service.pid=${pid})")) {
                                 found << "${pid.tokenize('.').last()}: removed in 2026.Q1, the cleanup actions are now in Server Administration > Resources (System / Module Cleanup Actions)".toString()
                             }
+                        }
+                        // 2026.Q4: Virtual Instance Migration (Instance Copy / Export / Import) configurations no longer run (LPD-92622)
+                        (configurationAdmin.listConfigurations('(|(service.pid=com.liferay.portal.instances.internal.configuration.*)(service.factoryPid=com.liferay.portal.instances.internal.configuration.*))') ?: []).each { configuration ->
+                            def pid = configuration.factoryPid ?: configuration.pid
+                            if (pid =~ /(Copy|Export|Import)PortalInstanceConfiguration/) {
+                                found << "${pid.tokenize('.').last()}: from 2026.Q4 Virtual Instance Migration configurations (System Settings or osgi/configs) no longer start the operation and no error is logged; use the Virtual Instances page or /o/headless-portal-instances/v1.0/portal-instances".toString()
+                            }
+                        }
+                        // 2026.Q4: XML Sitemap regeneration schedule removed (LPD-103660)
+                        def sitemapSchedules = 0
+                        (configurationAdmin.listConfigurations('(|(service.pid=com.liferay.site.internal.configuration.SitemapCompanyConfiguration*)(service.factoryPid=com.liferay.site.internal.configuration.SitemapCompanyConfiguration*))') ?: []).each { configuration ->
+                            if (['xmlSitemapRegenerationFrequency', 'xmlSitemapRegenerationDayOfWeek', 'xmlSitemapRegenerationTime', 'xmlSitemapRegenerationTimeZoneId'].any {
+                                configuration.properties?.get(it)?.toString()?.trim()
+                            }) {
+                                sitemapSchedules++
+                            }
+                        }
+                        if (sitemapSchedules) {
+                            found << "XML Sitemap regeneration schedule set (configurations: ${sitemapSchedules}): removed in 2026.Q4, saved Daily / Weekly schedules are ignored and Scheduled Cached regenerates changed sitemaps hourly; click Save and Generate after the upgrade".toString()
                         }
                         if (prop('dl.store.impl').contains('S3Store')) {
                             (configurationAdmin.listConfigurations('(service.pid=com.liferay.portal.store.s3.configuration.S3StoreConfiguration)') ?: []).each { configuration ->
@@ -1900,7 +1920,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                     }
                 }
                 println UASUtils.toCSVLine('compat_breaking_configurations_count', found.size(),
-                        found ? found.collect { " - ${it}" }.join('\n') : 'No Data Cleanup / Data Removal configurations and no Amazon S3 store settings affected by 2026.Q1 breaking changes')
+                        found ? found.collect { " - ${it}" }.join('\n') : 'No configurations affected by known breaking changes (2026.Q1: Data Cleanup / Data Removal, Amazon S3 store settings; 2026.Q4: Virtual Instance Migration, XML Sitemap regeneration schedule)')
                 if (found) {
                     issues << "Breaking change: ${found.size()} configurations to review".toString()
                 }
@@ -1958,6 +1978,442 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
             }
         } catch (Throwable t) {
             println UASUtils.toCSVLine('compat_breaking_portlet_frameworks_count', '', "n/a - ${t}")
+        }
+
+        // 2026.Q4 breaking changes (8d to 8j). Source: the public 2026.Q4 breaking changes page on learn.liferay.com.
+        boolean beforeQ4 = !quarterly || quarterly < '2026.Q4'
+        String home = prop('liferay.home')
+        // Loads a class from portal-kernel or from an active module (null when not available, e.g. on Liferay 6.x)
+        def loadModuleClass = { String className ->
+            def clazz = loadClass(className)
+            if (clazz != null || bundleContext == null) {
+                return clazz
+            }
+            def nameParts = className.tokenize('.')
+            def appPrefix = nameParts.size() > 3 ? nameParts[0..3].join('.') : className
+            for (bundle in bundleContext.bundles.findAll { it.state == 32 && it.symbolicName && it.symbolicName.startsWith(appPrefix) }) {
+                try {
+                    return bundle.loadClass(className)
+                } catch (Throwable ignored) {
+                }
+            }
+            return null
+        }
+        // Modules and WARs deployed by the customer (not the ones shipped with Liferay)
+        def isCustomerBundle = { bundle ->
+            def location = (bundle.location ?: '').toLowerCase()
+            return location.contains('/osgi/modules/') || location.contains('/osgi/war/') || location.startsWith('webbundle:') || location.contains('/deploy/')
+        }
+
+        // 8d. Cluster Link on JGroups 5.5 (2026.Q4): no rolling upgrade, MD5 stacks removed, custom stack attributes removed
+        try {
+            if (prop('cluster.link.enabled') != 'true') {
+                println UASUtils.toCSVLine('compat_breaking_cluster_count', 0, 'Cluster Link is not enabled (cluster.link.enabled): the 2026.Q4 JGroups 5.5 changes do not apply')
+            } else {
+                List<String> found = []
+                if (beforeQ4) {
+                    found << "Cluster Link is enabled on ${releaseLabel}: from 2026.Q4 (JGroups 5.5) nodes of 2026.Q3 or earlier cannot share a cluster with 2026.Q4 nodes; upgrade with every node shut down or with a Blue-Green deployment, not a rolling restart".toString()
+                }
+                Map<String, String> channelProperties = [:]
+                try {
+                    propsUtil.getProperties('cluster.link.channel.properties.', false).each { key, value ->
+                        channelProperties[key.toString()] = value?.toString()?.trim() ?: ''
+                    }
+                } catch (Throwable ignored) {
+                }
+                ['cluster.link.channel.properties.control', 'cluster.link.channel.properties.transport.0'].each { key ->
+                    if (!channelProperties.containsKey(key) && prop(key)) {
+                        channelProperties[key] = prop(key).trim()
+                    }
+                }
+                // Only properties set by the customer: with the default value 2026.Q4 switches to the new default stacks
+                Set<String> explicitKeys = [] as Set
+                if (home) {
+                    (new File(home).listFiles() ?: []).findAll { it.isFile() && it.name.startsWith('portal-') && it.name.endsWith('.properties') }.each { file ->
+                        file.eachLine { line ->
+                            def key = line.trim().tokenize('=')[0]?.trim()
+                            if (key?.startsWith('cluster.link.channel.properties.')) {
+                                explicitKeys << key
+                            }
+                        }
+                    }
+                }
+                System.getenv()?.keySet()?.findAll { it.startsWith('LIFERAY_CLUSTER_PERIOD_LINK_PERIOD_CHANNEL_PERIOD_PROPERTIES_PERIOD_') }?.each { name ->
+                    explicitKeys << name.substring('LIFERAY_'.length()).toLowerCase().replace('_period_', '.')
+                }
+                channelProperties.each { key, value ->
+                    if (value.contains('/md5/') && explicitKeys.contains(key)) {
+                        found << "${key}=${value}: the jgroups/secure/md5/* stacks are removed in 2026.Q4; remove the property (default jgroups/secure/sym_encrypt/*), use jgroups/secure/x509/* or your own stack".toString()
+                    }
+                    // Custom stacks: files on the file system or outside the Liferay JARs (the stacks shipped with Liferay are replaced in 2026.Q4)
+                    String text = ''
+                    String where = ''
+                    try {
+                        if (value.startsWith('<')) {
+                            text = value
+                            where = key
+                        } else if (value) {
+                            def file = new File(value)
+                            if (!file.isAbsolute() && home) {
+                                file = new File(home, value)
+                            }
+                            if (file.isFile()) {
+                                text = file.getText('UTF-8')
+                                where = file.path
+                            } else {
+                                def url = loadClass('com.liferay.portal.kernel.util.PortalClassLoaderUtil')?.getClassLoader()?.getResource(value)
+                                if (url != null && url.protocol == 'file') {
+                                    text = url.getText('UTF-8')
+                                    where = url.path
+                                }
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    if (text) {
+                        def problems = []
+                        if (text.contains('stability_delay')) {
+                            problems << 'pbcast.STABLE stability_delay (removed)'
+                        }
+                        if (text.contains('view_bundling')) {
+                            problems << 'pbcast.GMS view_bundling (removed)'
+                        }
+                        if (text.contains('S3_PING')) {
+                            problems << 'S3_PING (no S3 discovery in JGroups 5.5, use JDBC_PING)'
+                        }
+                        def auth = text =~ /(?s)<AUTH\b([^>]*)>/
+                        while (auth.find()) {
+                            def names = (auth.group(1) =~ /([\w.]+)\s*=/).collect { it[1] }
+                            if (names.any { it != 'auth_class' && !it.startsWith('auth_token.') }) {
+                                problems << 'AUTH token attributes without the auth_token. prefix'
+                                break
+                            }
+                        }
+                        if (problems) {
+                            found << "${key} uses a custom stack (${where}): ${problems.join('; ')}. A stack with removed attributes fails at startup with JGRP000001: configuration error".toString()
+                        }
+                    }
+                }
+                println UASUtils.toCSVLine('compat_breaking_cluster_count', found.size(),
+                        found ? "Cluster Link changes in 2026.Q4 (JGroups 4.1 to 5.5):\n${found.collect { " - ${it}" }.join('\n')}" :
+                                "Cluster Link is enabled; no MD5 stacks and no custom stack settings removed in JGroups 5.5 found (checked ${channelProperties.size()} cluster.link.channel.properties.* values)")
+                if (found) {
+                    issues << "Breaking change: Cluster Link on JGroups 5.5 in 2026.Q4 (items to review: ${found.size()})".toString()
+                }
+            }
+        } catch (Throwable t) {
+            println UASUtils.toCSVLine('compat_breaking_cluster_count', '', "n/a - ${t}")
+        }
+
+        // 8e. Fragments with self-closing non-void HTML tags (jsoup 1.23 in 2026.Q4 and 2026.Q3.2): <div ... /> no longer
+        //     closes the element, so the markup after it ends up inside it, without any error
+        try {
+            def entryClass = loadModuleClass('com.liferay.fragment.service.FragmentEntryLocalServiceUtil')
+            def linkClass = loadModuleClass('com.liferay.fragment.service.FragmentEntryLinkLocalServiceUtil')
+            if (entryClass == null || linkClass == null) {
+                println UASUtils.toCSVLine('compat_breaking_fragments_count', '', 'n/a - fragments not available in this release')
+            } else {
+                Set<String> nonVoid = ('a abbr address article aside audio b bdi bdo blockquote body button canvas caption cite code colgroup data datalist dd ' +
+                        'del details dfn dialog div dl dt em fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup html i iframe ins kbd ' +
+                        'label legend li main map mark menu meter nav noscript object ol optgroup option output p picture pre progress q rp rt ruby s samp ' +
+                        'script search section select slot small span strong style sub summary sup table tbody td template textarea tfoot th thead time ' +
+                        'title tr u ul var video').tokenize(' ') as Set
+                // Only fragments that Liferay processes: editable elements, drop zones, widgets, background images, styles
+                def markers = ['lfr-editable', 'lfr-drop-zone', 'lfr-widget', 'data-lfr-background-image', 'data-lfr-styles']
+                def findTags = { String html ->
+                    if (!html || !markers.any { html.contains(it) }) {
+                        return []
+                    }
+                    def cleaned = html.replaceAll(/(?s)<!--.*?-->/, '').replaceAll(/(?is)<svg\b.*?<\/svg\s*>/, '').replaceAll(/(?is)<math\b.*?<\/math\s*>/, '')
+                    def tags = []
+                    def matcher = cleaned =~ /<([A-Za-z][A-Za-z0-9]*)(\s[^<>]*)?\/\s*>/
+                    while (matcher.find()) {
+                        if (nonVoid.contains(matcher.group(1).toLowerCase())) {
+                            tags << matcher.group(0).replaceAll(/\s+/, ' ')
+                        }
+                    }
+                    return tags
+                }
+                long deadline = System.currentTimeMillis() + 60000L
+                boolean truncated = false
+                def scan = { clazz, String primaryKey, Closure handle ->
+                    def query = { ->
+                        def dynamicQuery = clazz.dynamicQuery()
+                        dynamicQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.like('html', '%/>%'))
+                        return dynamicQuery
+                    }
+                    long total = clazz.dynamicQueryCount(query())
+                    for (int start = 0; start < total; start += 500) {
+                        if (System.currentTimeMillis() > deadline) {
+                            truncated = true
+                            break
+                        }
+                        def dynamicQuery = query()
+                        dynamicQuery.addOrder(com.liferay.portal.kernel.dao.orm.OrderFactoryUtil.asc(primaryKey))
+                        clazz.dynamicQuery(dynamicQuery, start, start + 500).each { handle(it) }
+                    }
+                }
+                Map<String, String> library = [:]
+                List<String> libraryExamples = []
+                scan(entryClass, 'fragmentEntryId') { entry ->
+                    def tags = findTags(entry.html)
+                    if (tags) {
+                        String id = "${entry.groupId}/${entry.fragmentEntryKey}".toString()
+                        if (!library.containsKey(id)) {
+                            library[id] = entry.name
+                            if (libraryExamples.size() < 10) {
+                                libraryExamples << "   ${entry.name} (key ${entry.fragmentEntryKey}, group ${entry.groupId}): ${tags.take(3).join(' ')}".toString()
+                            }
+                        }
+                    }
+                }
+                int pageFragments = 0
+                Set<Long> plids = [] as Set
+                List<String> pageExamples = []
+                scan(linkClass, 'fragmentEntryLinkId') { link ->
+                    def tags = findTags(link.html)
+                    if (tags) {
+                        pageFragments++
+                        plids << link.plid
+                        if (pageExamples.size() < 10) {
+                            pageExamples << "   page plid ${link.plid}, group ${link.groupId}, fragment entry link ${link.fragmentEntryLinkId}: ${tags.take(3).join(' ')}".toString()
+                        }
+                    }
+                }
+                int count = library.size() + pageFragments
+                println UASUtils.toCSVLine('compat_breaking_fragments_count', count,
+                        (count ? "Fragments with self-closing non-void HTML tags such as <div ... />: from 2026.Q4 (jsoup 1.23, also 2026.Q3.2) " +
+                                "such a tag no longer closes the element, so the markup after it nests inside it, without any error. " +
+                                "Change each one to an open and close pair (<div ...></div>); void elements, SVG and MathML are not affected.\n" +
+                                " - fragments in the library: ${library.size()}\n${libraryExamples.join('\n')}${libraryExamples ? '\n' : ''}" +
+                                " - fragments on pages: ${pageFragments} (pages or page drafts: ${plids.size()})\n${pageExamples.join('\n')}" :
+                                'No fragments with self-closing non-void HTML tags (<div ... />) found') +
+                                (truncated ? '\nStopped after 60 seconds: the counts are a minimum.' : ''))
+                if (count) {
+                    issues << "Breaking change: fragments with self-closing tags, jsoup 1.23 in 2026.Q4 (fragments: ${count})".toString()
+                }
+            }
+        } catch (Throwable t) {
+            println UASUtils.toCSVLine('compat_breaking_fragments_count', '', "n/a - ${t}")
+        }
+
+        // 8f. Control Panel Configuration category removed (2026.Q4): split into System and a new Instance category
+        try {
+            if (bundleContext == null) {
+                println UASUtils.toCSVLine('compat_breaking_control_panel_count', '', 'n/a - OSGi modules not available in this release')
+            } else {
+                List<String> found = []
+                try {
+                    def objectDefinitionClass = loadModuleClass('com.liferay.object.service.ObjectDefinitionLocalServiceUtil')
+                    objectDefinitionClass?.getObjectDefinitions(-1, -1)?.findAll { it.panelCategoryKey == 'control_panel.configuration' }?.each {
+                        found << "object definition ${it.name} (company ${it.companyId}): panelCategoryKey control_panel.configuration".toString()
+                    }
+                } catch (Throwable ignored) {
+                }
+                byte[] needle = 'control_panel.configuration'.getBytes('UTF-8')
+                def containsNeedle = { byte[] bytes ->
+                    outer:
+                    for (int i = 0; i <= bytes.length - needle.length; i++) {
+                        for (int j = 0; j < needle.length; j++) {
+                            if (bytes[i + j] != needle[j]) {
+                                continue outer
+                            }
+                        }
+                        return true
+                    }
+                    return false
+                }
+                def directories = [prop('module.framework.modules.dir') ?: "${home}/osgi/modules", prop('module.framework.war.dir') ?: "${home}/osgi/war"]
+                directories.collect { new File(it as String) }.findAll { it.isDirectory() }.each { directory ->
+                    (directory.listFiles() ?: []).findAll { it.name.endsWith('.jar') || it.name.endsWith('.war') }.each { File artifact ->
+                        def zip = null
+                        try {
+                            zip = new java.util.zip.ZipFile(artifact)
+                            def where = [] as Set
+                            zip.entries().each { entry ->
+                                def name = entry.name
+                                if (entry.isDirectory() || entry.size > 5000000 || name.contains('/lib/') || name.contains('node_modules/')) {
+                                    return
+                                }
+                                if (name.endsWith('liferay-portlet.xml')) {
+                                    if (zip.getInputStream(entry).getText('UTF-8') =~ /<control-panel-entry-category>\s*configuration\s*<\/control-panel-entry-category>/) {
+                                        where << "${name} (control-panel-entry-category configuration, update by hand)".toString()
+                                    }
+                                } else if (['.class', '.json', '.jsp', '.jspf', '.properties', '.xml'].any { name.endsWith(it) }) {
+                                    if (containsNeedle(zip.getInputStream(entry).bytes)) {
+                                        where << (name.endsWith('.class') ? 'Java classes' : name)
+                                    }
+                                }
+                            }
+                            if (where) {
+                                found << "${artifact.name}: ${where.take(5).join(', ')}".toString()
+                            }
+                        } catch (Throwable ignored) {
+                        } finally {
+                            try {
+                                zip?.close()
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                }
+                println UASUtils.toCSVLine('compat_breaking_control_panel_count', found.size(),
+                        found ? "Custom code and object definitions in the Control Panel Configuration category, which is removed in 2026.Q4 " +
+                                "(split into System and a new Instance category): these entries no longer appear. Use the Instance or System key " +
+                                "(control_panel.object in object JSON); the Workspace task upgradeSourceCode updates Java, JSP and JSON, " +
+                                "liferay-portlet.xml must be updated by hand.\n${found.collect { " - ${it}" }.join('\n')}" :
+                                'No custom modules, WARs or object definitions in the Control Panel Configuration category (removed in 2026.Q4)')
+                if (found) {
+                    issues << "Breaking change: Control Panel Configuration category removed in 2026.Q4 (items: ${found.size()})".toString()
+                }
+            }
+        } catch (Throwable t) {
+            println UASUtils.toCSVLine('compat_breaking_control_panel_count', '', "n/a - ${t}")
+        }
+
+        // 8g. Libraries that changed in 2026.Q4, imported by custom modules (jsoup 1.23, PDFBox 3, JempBox, RawMetadataProcessor,
+        //     Log4j plugins, JGroups 5)
+        try {
+            if (bundleContext == null) {
+                println UASUtils.toCSVLine('compat_breaking_custom_libraries_count', '', 'n/a - OSGi modules not available in this release')
+            } else {
+                Map<String, String> libraries = [
+                        'org.jsoup'                                    : 'jsoup 1.23 (also 2026.Q3.2): e.g. org.jsoup.UncheckedIOException, Document.normalise() removed',
+                        'org.apache.pdfbox'                            : 'PDFBox 3.0 (also 2026.Q3.3): e.g. Loader.loadPDF replaces PDDocument.load',
+                        'org.apache.jempbox'                           : 'JempBox removed (also 2026.Q3.3)',
+                        'com.liferay.portal.kernel.metadata'           : 'RawMetadataProcessor changed: getRawMetadata replaces getRawMetadataMap, RawMetadataProcessorUtil removed',
+                        'org.apache.logging.log4j.core.config.plugins' : 'custom Log4j plugin: Log4j 2.25+ rejects @PluginBuilderAttribute fields without a public setter at compile time (compiled plugins still work)',
+                        'org.jgroups'                                  : 'JGroups 5.5: JGroups 4 APIs changed']
+                List<String> found = []
+                bundleContext.bundles.findAll { isCustomerBundle(it) }.each { bundle ->
+                    def imports = bundle.headers?.get('Import-Package')?.toString() ?: ''
+                    def used = libraries.findAll { pkg, why -> imports =~ ('(?<![\\w.])' + java.util.regex.Pattern.quote(pkg) + '(?=[.;,]|$)') }
+                    if (used) {
+                        found << "${bundle.symbolicName} ${bundle.version}: ${used.values().join('; ')}".toString()
+                    }
+                }
+                println UASUtils.toCSVLine('compat_breaking_custom_libraries_count', found.size(),
+                        found ? "Custom modules that import libraries or APIs changed in 2026.Q4: recompile and test them against 2026.Q4.\n${found.collect { " - ${it}" }.join('\n')}" :
+                                'No custom modules import jsoup, PDFBox, JempBox, RawMetadataProcessor, Log4j plugin or JGroups packages (changed in 2026.Q4)')
+                if (found) {
+                    issues << "Breaking change: libraries changed in 2026.Q4 used by custom modules (modules: ${found.size()})".toString()
+                }
+            }
+        } catch (Throwable t) {
+            println UASUtils.toCSVLine('compat_breaking_custom_libraries_count', '', "n/a - ${t}")
+        }
+
+        // 8h. Log4j 2.26 (2026.Q4): %ex{ansi} / %throwable{ansi} no longer apply, LevelRangeFilter defaults changed
+        try {
+            List<String> found = []
+            List<String> checked = []
+            def check = { String where, String text ->
+                if (!text.contains('<Configuration') && !text.contains('<configuration')) {
+                    return // Log4j 1 configuration (older releases)
+                }
+                checked << where
+                if (text.contains('{ansi}')) {
+                    found << "${where}: %ex{ansi} / %throwable{ansi} no longer apply ANSI colours, remove {ansi}".toString()
+                }
+                def filters = text =~ /(?s)<LevelRangeFilter\b([^>]*)>/
+                while (filters.find()) {
+                    def attributes = filters.group(1).toLowerCase()
+                    if (!attributes.contains('minlevel') || !attributes.contains('maxlevel')) {
+                        found << "${where}: LevelRangeFilter without both minLevel and maxLevel (defaults are now minLevel OFF and maxLevel ALL), set both".toString()
+                        break
+                    }
+                }
+            }
+            try {
+                loadClass('com.liferay.portal.kernel.util.PortalClassLoaderUtil')?.getClassLoader()?.getResources('META-INF/portal-log4j-ext.xml')?.each { url ->
+                    check(url.toString().replaceFirst(/^file:/, ''), url.getText('UTF-8'))
+                }
+            } catch (Throwable ignored) {
+            }
+            if (home) {
+                (new File(home, 'osgi/log4j').listFiles() ?: []).findAll { it.name.endsWith('.xml') }.each { check(it.path, it.getText('UTF-8')) }
+            }
+            println UASUtils.toCSVLine('compat_breaking_logging_count', found.size(),
+                    (found ? "Custom Log4j configuration affected by Log4j 2.26 (2026.Q4):\n${found.collect { " - ${it}" }.join('\n')}" :
+                            "No custom Log4j 2 configuration affected by Log4j 2.26 (2026.Q4) found (checked: ${checked ? checked.join(', ') : 'no META-INF/portal-log4j-ext.xml or osgi/log4j files'})") +
+                            '\nNote: from 2026.Q4 stack traces in the log files are formatted differently (no [jar:version] suffixes); update log-parsing rules.')
+            if (found) {
+                issues << "Breaking change: Log4j 2.26 in 2026.Q4, custom Log4j configuration (items: ${found.size()})".toString()
+            }
+        } catch (Throwable t) {
+            println UASUtils.toCSVLine('compat_breaking_logging_count', '', "n/a - ${t}")
+        }
+
+        // 8i. Beta features enabled in 2026.Q3 whose 2026.Q4 changes are not backward compatible
+        try {
+            Map<String, String> betaFeatures = [
+                    'LPD-85746': 'Segments: the segment criteria key is replaced by batch_segments and real_time_segments with no upgrade (replace each segment rule); the audiences cookie no longer holds matched audiences and getPriority() is removed',
+                    'LPD-58677': 'CMP: project and task descriptions are rich text; /o/cmp/projects and /o/cmp/tasks return HTML (new descriptionRawText) and description can no longer be used in filter / sort',
+                    'LPD-63311': 'MCP server: profile tools moved to /o/mcp/server-profile-tools; profiles need profileStatus (inactive by default, requests to inactive profiles return 404)']
+            if (!beforeQ4) {
+                println UASUtils.toCSVLine('compat_breaking_beta_features_count', 0, "Running ${quarterly}: the 2026.Q4 changes of the Segments, CMP and MCP beta features already apply")
+            } else {
+                List<String> found = []
+                def manager = null
+                def reference = bundleContext?.getServiceReference('com.liferay.portal.kernel.feature.flag.FeatureFlagManager')
+                try {
+                    manager = reference != null ? bundleContext.getService(reference) : null
+                    betaFeatures.each { key, why ->
+                        def where = []
+                        if (prop("feature.flag.${key}".toString()) == 'true') {
+                            where << "portal property feature.flag.${key}"
+                        } else if (manager != null) {
+                            com.liferay.portal.kernel.service.CompanyLocalServiceUtil.getCompanies().each { company ->
+                                try {
+                                    if (manager.isEnabled(company.companyId, key)) {
+                                        where << company.webId
+                                    }
+                                } catch (Throwable ignored) {
+                                }
+                            }
+                        }
+                        if (where) {
+                            found << "${key} (${where.join(', ')}): ${why}".toString()
+                        }
+                    }
+                } finally {
+                    if (manager != null) {
+                        bundleContext.ungetService(reference)
+                    }
+                }
+                println UASUtils.toCSVLine('compat_breaking_beta_features_count', found.size(),
+                        found ? "Beta features that are enabled and change in 2026.Q4 in ways that are not backward compatible:\n${found.collect { " - ${it}" }.join('\n')}" :
+                                'The Segments (LPD-85746), CMP (LPD-58677) and MCP server (LPD-63311) beta features are not enabled')
+                if (found) {
+                    issues << "Breaking change: enabled beta features that change in 2026.Q4 (features: ${found.size()})".toString()
+                }
+            }
+        } catch (Throwable t) {
+            println UASUtils.toCSVLine('compat_breaking_beta_features_count', '', "n/a - ${t}")
+        }
+
+        // 8j. Commerce order rules limited to product IDs (2026.Q4: the key products-limit-field-product-ids becomes
+        //     products-limit-field-product-external-reference-codes; the old key matches no products)
+        try {
+            def orderRuleClass = loadModuleClass('com.liferay.commerce.order.rule.service.COREntryLocalServiceUtil')
+            if (orderRuleClass == null) {
+                println UASUtils.toCSVLine('compat_breaking_commerce_rules_count', '', 'n/a - Commerce order rules not available in this release')
+            } else {
+                def dynamicQuery = orderRuleClass.dynamicQuery()
+                dynamicQuery.add(com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil.like('typeSettings', '%products-limit-field-product-ids%'))
+                def rules = orderRuleClass.dynamicQuery(dynamicQuery, 0, 20)
+                long count = orderRuleClass.dynamicQueryCount(dynamicQuery)
+                println UASUtils.toCSVLine('compat_breaking_commerce_rules_count', count,
+                        count ? "Commerce order rules limited to product IDs (products-limit-field-product-ids): from 2026.Q4 the key is " +
+                                "products-limit-field-product-external-reference-codes and the old key matches no products; update each rule " +
+                                "(also the /order-rules API clients).\n${rules.collect { " - ${it.name} (id ${it.COREntryId})" }.join('\n')}" :
+                                'No Commerce order rules use products-limit-field-product-ids (changed in 2026.Q4)')
+                if (count) {
+                    issues << "Breaking change: Commerce order rules limited to product IDs, changed in 2026.Q4 (rules: ${count})".toString()
+                }
+            }
+        } catch (Throwable t) {
+            println UASUtils.toCSVLine('compat_breaking_commerce_rules_count', '', "n/a - ${t}")
         }
 
         // ---- 9. Summary -------------------------------------------------------------------------------------------------

@@ -300,9 +300,19 @@ All scripts print CSV lines: `"Key", "Value", "Description"`.
   `compat_search_engine` (server version where available) and `compat_wysiwyg_editor`. Breaking changes of recent
   releases that can be detected: `compat_breaking_moved_properties_count` (portal properties moved to System /
   Instance Settings), `compat_breaking_configurations_count` (Data Cleanup / Removal configurations removed in
-  2026.Q1, Amazon S3 store settings affected by the AWS SDK 2 migration) and `compat_breaking_portlet_frameworks_count`
-  (PortletMVC4Spring and Liferay Faces / JSF portlets that need a Jakarta EE version from 2025.Q3).
-  `compat_issues_count` lists everything to address.
+  2026.Q1, Amazon S3 store settings affected by the AWS SDK 2 migration, Virtual Instance Migration configurations
+  and XML Sitemap regeneration schedules removed in 2026.Q4), `compat_breaking_portlet_frameworks_count`
+  (PortletMVC4Spring and Liferay Faces / JSF portlets that need a Jakarta EE version from 2025.Q3), and for 2026.Q4:
+  `compat_breaking_cluster_count` (JGroups 5.5: no rolling upgrade from 2026.Q3 or earlier, MD5 stacks removed,
+  removed attributes and `S3_PING` in custom stacks), `compat_breaking_fragments_count` (jsoup 1.23: fragments with
+  self-closing non-void tags such as `<div ... />`, with examples), `compat_breaking_control_panel_count` (custom code
+  and object definitions in the removed Control Panel Configuration category), `compat_breaking_custom_libraries_count`
+  (custom modules importing jsoup, PDFBox, JempBox, `RawMetadataProcessor`, Log4j plugin or JGroups packages),
+  `compat_breaking_logging_count` (Log4j 2.26: `{ansi}` and `LevelRangeFilter` in custom Log4j configuration),
+  `compat_breaking_beta_features_count` (Segments, CMP and MCP server beta features enabled in 2026.Q3) and
+  `compat_breaking_commerce_rules_count` (Commerce order rules limited to product IDs). Not detected: the removed
+  Applications Menu groups, Tika metadata and log format changes, and Java API changes in custom code (use the
+  Liferay Workspace `upgradeSourceCode` task). `compat_issues_count` lists everything to address.
 - **Sizing and hidden customizations** (all 7.x, CE and Quarterly Release scripts):
   - Documents and Media: `data_dl_total_size_bytes`, `data_dl_all_versions_size_bytes` (approximate file store
     size to migrate), `data_dl_files_by_mime_type`
