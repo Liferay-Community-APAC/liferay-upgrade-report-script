@@ -227,6 +227,10 @@
       {
        "label": "Where",
        "html": "<i>Control Panel</i> → <i>System</i> → <i>Server Administration</i>"
+      },
+      {
+       "label": "Before 2026.Q4",
+       "html": "The Control Panel page uses the older groups: System is further down, after Users, Sites, Configuration and Security."
       }
      ]
     },
@@ -871,7 +875,11 @@
      "side": [
       {
        "label": "Shown here",
-       "html": "Liferay DXP 2026.Q4. In 2026.Q2 and Q3 the cards are not yet grouped, but Server Administration is in the same place."
+       "html": "Liferay DXP 2026.Q4, where System is the first group."
+      },
+      {
+       "label": "Before 2026.Q4",
+       "html": "The Control Panel page uses the older groups: System is further down, after Users, Sites, Configuration and Security."
       }
      ]
     },
