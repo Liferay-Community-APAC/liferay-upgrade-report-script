@@ -43,7 +43,7 @@ Your Liferay contact in each phase:
 
 ## Step 0: Identify your version
 
-Short walkthroughs with narration (English, about a minute each): [find it manually](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step0-manual.html)
+Short walkthroughs with narration (English, one to two minutes): [find it manually](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step0-manual.html)
 and [use the version check script](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step0-script.html).
 
 The quickest way: run [`identify_version.groovy`](identify_version.groovy) in the Script console (see Step 1 for

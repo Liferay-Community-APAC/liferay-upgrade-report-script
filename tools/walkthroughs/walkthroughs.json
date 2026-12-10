@@ -7,22 +7,30 @@
    "id": "step0-manual",
    "step": 0,
    "title": "Step 0: Find your version manually",
-   "intro": "Where Liferay shows its edition and version, and how to select it on the Liferay Upgrade Program page. The screens are from Liferay DXP 2026.Q4; the menus for older versions are at the end.",
+   "intro": "Which menu your Liferay has, where it shows the edition and version, and how to select it on the Liferay Upgrade Program page. The screens are from Liferay Portal 7.2 and Liferay DXP 2026.Q1 and 2026.Q4.",
    "chapters": [
     [
      "Start",
      "intro"
     ],
     [
-     "Server Administration",
-     "menu"
+     "7.0 – 7.2",
+     "old"
     ],
     [
-     "Select",
-     "select"
+     "7.3 – 2026.Q1",
+     "tabs"
     ],
     [
-     "Older versions",
+     "2026.Q2 and later",
+     "new"
+    ],
+    [
+     "Read and select",
+     "read"
+    ],
+    [
+     "6.1 – 6.2",
      "older"
     ]
    ],
@@ -45,66 +53,141 @@
      "side": [
       {
        "label": "Shown here",
-       "html": "Liferay DXP 2026.Q4. The menus for older versions are at the end."
+       "html": "Liferay Portal 7.2, Liferay DXP 2026.Q1 and Liferay DXP 2026.Q4."
       }
      ]
     },
     {
-     "id": "menu",
+     "id": "look",
      "chip": "Step 0",
-     "title": "Open the Global Menu",
-     "say": "Sign in to Liferay as an administrator. In 7.3, 7.4 and the quarterly releases, click the Global Menu, the grid icon at the top right.",
-     "cap": "Sign in to Liferay as an administrator. In 7.3, 7.4 and the Quarterly Releases, click the Global Menu, the grid icon at the top right.",
+     "title": "Which menu do you have?",
+     "say": "Sign in to Liferay as an administrator, and look at the top of the screen. The menu you see tells you where Server Administration is, and roughly which version you have.",
+     "cap": "Sign in to Liferay as an administrator, and look at the top of the screen. The menu you see tells you where Server Administration is, and roughly which version you have.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "No grid icon, menu at the top left: 7.0 to 7.2",
+       "Grid icon at the top right, Control Panel is a tab: 7.3 to 2026.Q1",
+       "Grid icon at the top right, Control Panel is its own page: 2026.Q2 and later",
+       "6.1 and 6.2: see the table in step 0"
+      ]
+     },
+     "side": [
+      {
+       "label": "Not sure?",
+       "html": "The other walkthrough, <i>Use the version check script</i>, finds the version for you."
+      }
+     ]
+    },
+    {
+     "id": "old",
+     "chip": "7.0 – 7.2",
+     "title": "No grid icon: 7.0 to 7.2",
+     "say": "No grid icon at the top right? Then it's seven point oh to 7.2. Open the Product Menu at the top left. Under Control Panel, open Configuration, then Server Administration.",
+     "cap": "No grid icon at the top right? Then it's 7.0 to 7.2. Open the Product Menu at the top left. Under Control Panel, open Configuration, then Server Administration.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "o72-home",
+        0
+       ],
+       [
+        "o72-menu",
+        0.4
+       ]
+      ],
+      "at": 0.55,
+      "tag": "Liferay Portal 7.2 · Product Menu",
+      "hl": [
+       0.012,
+       0.85,
+       0.25,
+       0.918
+      ],
+      "hlImg": 1,
+      "zoom": [
+       0,
+       1.0
+      ]
+     },
+     "side": [
+      {
+       "label": "Path",
+       "html": "Product Menu (top left) › Control Panel › Configuration › Server Administration"
+      },
+      {
+       "label": "Liferay Portal CE 7.3 GA1 – GA3",
+       "html": "Same menu as 7.2."
+      }
+     ]
+    },
+    {
+     "id": "tabs",
+     "chip": "7.3 – 2026.Q1",
+     "title": "Control Panel tab: 7.3 to 2026.Q1",
+     "say": "If the grid icon at the top right opens a large menu with tabs, it's 7.3 to twenty twenty-six, Q1. Open the Control Panel tab. Server Administration is under System.",
+     "cap": "If the grid icon at the top right opens a large menu with tabs, it's 7.3 to 2026.Q1. Open the Control Panel tab. Server Administration is under System.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "oq1-home",
+        0
+       ],
+       [
+        "oq1-cp",
+        0.4
+       ]
+      ],
+      "at": 0.55,
+      "tag": "Liferay DXP 2026.Q1 · Global Menu",
+      "hl": [
+       0.515,
+       0.105,
+       0.665,
+       0.2
+      ],
+      "hlImg": 1,
+      "zoom": [
+       0.6,
+       0.12
+      ]
+     },
+     "side": [
+      {
+       "label": "Path",
+       "html": "Global Menu (grid icon, top right) › Control Panel › System › Server Administration"
+      }
+     ]
+    },
+    {
+     "id": "new",
+     "chip": "2026.Q2 and later",
+     "title": "Control Panel page: 2026.Q2 and later",
+     "say": "If the grid icon opens a short list, it's twenty twenty-six, Q2 or later. Click Control Panel, which opens as its own page.",
+     "cap": "If the grid icon opens a short list, it's 2026.Q2 or later. Click Control Panel, which opens as its own page.",
      "visual": {
       "type": "shot",
       "img": [
        [
         "l-home",
         0
-       ]
-      ],
-      "hl": [
-       0.955,
-       0.008,
-       0.996,
-       0.07
-      ],
-      "at": 0.55,
-      "tag": "Liferay · signed in as an administrator",
-      "zoom": [
-       0.97,
-       0.04
-      ]
-     },
-     "side": [
-      {
-       "label": "Where",
-       "html": "<i>Global Menu</i> (grid icon, top right)"
-      }
-     ]
-    },
-    {
-     "id": "cp",
-     "chip": "Step 0",
-     "title": "Open the Control Panel",
-     "say": "Then click Control Panel.",
-     "cap": "Then click Control Panel.",
-     "visual": {
-      "type": "shot",
-      "img": [
+       ],
        [
         "l-menu",
-        0
+        0.4
        ]
       ],
+      "at": 0.5,
+      "tag": "Liferay DXP 2026.Q4 · Global Menu",
       "hl": [
        0.812,
        0.275,
        0.99,
        0.337
       ],
-      "at": 0.3,
-      "tag": "Global Menu",
+      "hlImg": 1,
       "zoom": [
        1.0,
        0.3
@@ -112,14 +195,14 @@
      },
      "side": [
       {
-       "label": "Where",
-       "html": "<i>Global Menu</i> → <i>Control Panel</i>"
+       "label": "Path",
+       "html": "Global Menu (grid icon, top right) › Control Panel › System › Server Administration"
       }
      ]
     },
     {
      "id": "sa",
-     "chip": "Step 0",
+     "chip": "2026.Q2 and later",
      "title": "Open Server Administration",
      "say": "Under System, click Server Administration.",
      "cap": "Under System, click Server Administration.",
@@ -151,8 +234,8 @@
      "id": "read",
      "chip": "Step 0",
      "title": "Read the version",
-     "say": "The version is at the top of the page, in the Info box. Here, it says Liferay Digital Experience Platform, twenty twenty-six, Q4 point 1.",
-     "cap": "The version is at the top of the page, in the Info box. Here, it says Liferay Digital Experience Platform 2026.Q4.1.",
+     "say": "The version is at the top of Server Administration, on every version. Here, it says Liferay Digital Experience Platform, twenty twenty-six, Q4 point 1.",
+     "cap": "The version is at the top of Server Administration, on every version. Here, it says Liferay Digital Experience Platform, 2026.Q4.1.",
      "visual": {
       "type": "shot",
       "img": [
@@ -178,6 +261,10 @@
       {
        "label": "Also in the log",
        "html": "The same text is printed when Liferay starts: look for <code>Starting Liferay</code>."
+      },
+      {
+       "label": "On every version",
+       "html": "Server Administration shows the version at the top of the page."
       }
      ]
     },
@@ -222,10 +309,10 @@
     },
     {
      "id": "older",
-     "chip": "Step 0",
-     "title": "Older versions",
-     "say": "On older versions, the menus are different. The table in step zero shows where to find Server Administration on 6.1, 6.2, and seven point oh to 7.2.",
-     "cap": "On older versions, the menus are different. The table in step 0 shows where to find Server Administration on 6.1, 6.2, and 7.0 to 7.2.",
+     "chip": "6.1 – 6.2",
+     "title": "6.1 and 6.2",
+     "say": "Liferay 6.1 and 6.2 have other menus. The table in step zero shows where Server Administration is on every version.",
+     "cap": "Liferay 6.1 and 6.2 have other menus. The table in step 0 shows where Server Administration is on every version.",
      "visual": {
       "type": "shot",
       "img": [
