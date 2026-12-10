@@ -1382,6 +1382,288 @@
      ]
     }
    ]
+  },
+  {
+   "id": "step3-health",
+   "step": 3,
+   "title": "Step 3: Health check",
+   "intro": "What Liferay does with your report, and what the free health check report covers. The report pages are from a sample with a fictitious company and data.",
+   "chapters": [
+    [
+     "Start",
+     "intro"
+    ],
+    [
+     "The report",
+     "report"
+    ],
+    [
+     "Roadmap",
+     "roadmap"
+    ],
+    [
+     "What it is based on",
+     "basis"
+    ]
+   ],
+   "scenes": [
+    {
+     "id": "intro",
+     "chip": "Step 3",
+     "title": "Health check",
+     "say": "Step three. Liferay reviews your report, and carries out a free health check of your installation. You don't need to do anything in this step.",
+     "cap": "Step 3. Liferay reviews your report and carries out a free health check of your installation. You don't need to do anything in this step.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "Liferay reviews your report",
+       "You receive a health check report",
+       "Scorecard, platform, opportunities, roadmap",
+       "No obligation to continue"
+      ]
+     },
+     "side": [
+      {
+       "label": "Who",
+       "html": "Liferay Customer Success"
+      }
+     ]
+    },
+    {
+     "id": "page",
+     "chip": "Step 3",
+     "title": "Free, with no obligation",
+     "say": "The health check is free. You can stop after this step: there is no obligation to continue with the upgrade program.",
+     "cap": "The health check is free. You can stop after this step: there is no obligation to continue with the upgrade program.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w3-step",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Liferay Upgrade Program · step 3",
+      "hl": [
+       0.214,
+       0.394,
+       0.821,
+       0.493
+      ],
+      "zoom": [
+       0.5,
+       0.45
+      ]
+     },
+     "side": [
+      {
+       "label": "What Liferay looks at",
+       "html": "Version, infrastructure, data volumes, customizations and features that are deprecated in newer releases."
+      }
+     ]
+    },
+    {
+     "id": "report",
+     "chip": "Step 3",
+     "title": "Your health check report",
+     "say": "You receive a report about your platform. This is a sample, with a fictitious company and fictitious data.",
+     "cap": "You receive a report about your platform. This is a sample, with a fictitious company and fictitious data.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "h-cover",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Sample report · fictitious company and data"
+     },
+     "side": [
+      {
+       "label": "Sample",
+       "html": "<a href=\"../samples/sample-platform-health-and-roadmap.pdf\" target=\"_blank\" rel=\"noopener\">Sample health check report (PDF)</a>"
+      }
+     ]
+    },
+    {
+     "id": "summary",
+     "chip": "Step 3",
+     "title": "Summary and scorecard",
+     "say": "It starts with a summary, and a scorecard: architecture, availability, security and support, technology, data, and readiness for the future.",
+     "cap": "It starts with a summary and a scorecard: architecture, availability, security and support, technology, data, and readiness for the future.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "h-summary",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Sample report · fictitious company and data",
+      "hl": [
+       0.1,
+       0.125,
+       0.9,
+       0.625
+      ],
+      "tagTop": true
+     },
+     "side": [
+      {
+       "label": "Each area",
+       "html": "A rating and one sentence that explains it."
+      }
+     ]
+    },
+    {
+     "id": "glance",
+     "chip": "Step 3",
+     "title": "Your platform at a glance",
+     "say": "It shows your platform at a glance: your Liferay version, Java, the database, search, and the rest of the stack, and which parts need an update.",
+     "cap": "It shows your platform at a glance: your Liferay version, Java, the database, search and the rest of the stack, and which parts need an update.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "h-glance",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Sample report · fictitious company and data",
+      "hl": [
+       0.1,
+       0.2,
+       0.9,
+       0.745
+      ]
+     },
+     "side": [
+      {
+       "label": "From the script",
+       "html": "Versions, hosting, sites and data volumes come from the report you sent in step 2."
+      }
+     ]
+    },
+    {
+     "id": "opps",
+     "chip": "Step 3",
+     "title": "Opportunities to strengthen",
+     "say": "It lists what to strengthen: updates, the technology stack, data housekeeping, and features that Liferay is retiring, with a recommended step for each.",
+     "cap": "It lists what to strengthen: updates, the technology stack, data housekeeping and features that Liferay is retiring, with a recommended step for each.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "h-opps",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Sample report · fictitious company and data",
+      "hl": [
+       0.1,
+       0.41,
+       0.9,
+       0.94
+      ],
+      "tagTop": true
+     },
+     "side": [
+      {
+       "label": "Retiring features",
+       "html": "<a href=\"https://learn.liferay.com/w/dxp/self-hosted-installation-and-upgrades/upgrading-liferay/deprecations-and-breaking-changes-reference\" target=\"_blank\" rel=\"noopener\">Deprecations and breaking changes by release</a> (Liferay Learn)"
+      }
+     ]
+    },
+    {
+     "id": "roadmap",
+     "chip": "Step 3",
+     "title": "A proposed roadmap",
+     "say": "And it proposes a roadmap, in steps, to a current, supported release. Liferay goes through it with you.",
+     "cap": "And it proposes a roadmap, in steps, to a current, supported release. Liferay goes through it with you.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "h-roadmap",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Sample report · fictitious company and data",
+      "hl": [
+       0.1,
+       0.41,
+       0.9,
+       0.775
+      ]
+     },
+     "side": [
+      {
+       "label": "Then",
+       "html": "A review session with your Liferay customer success contact."
+      }
+     ]
+    },
+    {
+     "id": "basis",
+     "chip": "Step 3",
+     "title": "What it is based on",
+     "say": "The health check is based on the output of the read only script. It's provided on a best effort basis, for reference only. It's not an audit, a guarantee, or a warranty.",
+     "cap": "The health check is based on the output of the read-only script. It is provided on a best-effort basis and for reference only: it is not an audit, a guarantee or a warranty.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w3-step",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Liferay Upgrade Program · step 3",
+      "hl": [
+       0.214,
+       0.546,
+       0.821,
+       0.608
+      ],
+      "zoom": [
+       0.5,
+       0.58
+      ]
+     },
+     "side": [
+      {
+       "label": "Best effort",
+       "html": "For reference only."
+      }
+     ]
+    },
+    {
+     "id": "next",
+     "chip": "Step 3",
+     "title": "Next: qualification and agreement",
+     "say": "That's step three. In step four, Liferay checks whether you qualify for the upgrade program. If you do, Liferay shares the contractual terms with you.",
+     "cap": "That's step 3. In step 4, Liferay checks whether you qualify for the upgrade program. If you do, Liferay shares the contractual terms with you.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "You have your health check",
+       "Step 4: Liferay checks whether you qualify for the upgrade program"
+      ]
+     },
+     "side": [
+      {
+       "label": "Next",
+       "html": "Step 4: Qualification and agreement"
+      }
+     ]
+    }
+   ]
   }
  ]
 }

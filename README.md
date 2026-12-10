@@ -200,6 +200,8 @@ volumes, customizations, and features that are deprecated in newer releases.
 With this assessment you receive a **free Liferay DXP architecture health check**. You can stop after this step:
 there is no obligation to continue with the upgrade program. See a [sample health check report](samples/sample-platform-health-and-roadmap.pdf)
 (PDF, fictional client and data).
+A walkthrough with narration (English, about one and a half minutes) shows what the health check report covers:
+[health check](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step3-health.html).
 
 The health check is provided on a best-effort basis and for reference only. It is based on the output of the
 read-only script; it is not an audit, a guarantee or a warranty.
@@ -367,7 +369,7 @@ Web page translations: after changing any text of `index.html`, run `python3 too
 the entries that `python3 tools/i18n/i18n.py build` reports as missing in `tools/i18n/<lang>.json`, and run the build
 again (it writes `i18n.js` and checks that the translations keep the HTML, links and placeholders).
 
-Walkthroughs (`walkthroughs/`, for steps 0, 1 and 2): the scenes, narration text and highlight boxes are in
+Walkthroughs (`walkthroughs/`, for steps 0 to 3): the scenes, narration text and highlight boxes are in
 `tools/walkthroughs/walkthroughs.json`. Run `python3 tools/walkthroughs/build.py` after changing them. Changed narration is
 read again with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (voice `af_heart`), locally: set
 `KOKORO_PYTHON` to a Python 3.10 - 3.12 that has `kokoro` and `soundfile` installed; ffmpeg is needed too. New
