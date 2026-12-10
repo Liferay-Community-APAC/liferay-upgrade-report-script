@@ -164,8 +164,11 @@ report wrong values.
 
 ## Step 2: Save the output and send it to Liferay
 
+A walkthrough with narration (English, about one and a half minutes) shows how to copy the whole output, save it and
+send it: [save the output and send it to Liferay](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step2-send.html).
+
 1. Save the output as a text file:
-   - Click inside the **Output** box, select all of it (Ctrl+A / Cmd+A) and copy it (Ctrl+C / Cmd+C).
+   - Click just before `"Key"` at the start of the **Output** box. Scroll down to the end of the Output, hold Shift and click just below the last line, then copy (Ctrl+C / Cmd+C). Don't use Ctrl+A: it also selects the menus of the page.
    - Windows: open **Notepad**, paste, then **File > Save As**, set **Save as type** to *Text Documents (\*.txt)*.
    - Mac: open **TextEdit**, choose **Format > Make Plain Text**, paste, then **File > Save** with a `.txt` name.
    - Name the file `<company>_<liferay-version>_upgrade-report_<yyyy-mm-dd>.txt`, for example
@@ -364,7 +367,7 @@ Web page translations: after changing any text of `index.html`, run `python3 too
 the entries that `python3 tools/i18n/i18n.py build` reports as missing in `tools/i18n/<lang>.json`, and run the build
 again (it writes `i18n.js` and checks that the translations keep the HTML, links and placeholders).
 
-Walkthroughs (`walkthroughs/`, for steps 0 and 1): the scenes, narration text and highlight boxes are in
+Walkthroughs (`walkthroughs/`, for steps 0, 1 and 2): the scenes, narration text and highlight boxes are in
 `tools/walkthroughs/walkthroughs.json`. Run `python3 tools/walkthroughs/build.py` after changing them. Changed narration is
 read again with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (voice `af_heart`), locally: set
 `KOKORO_PYTHON` to a Python 3.10 - 3.12 that has `kokoro` and `soundfile` installed; ffmpeg is needed too. New

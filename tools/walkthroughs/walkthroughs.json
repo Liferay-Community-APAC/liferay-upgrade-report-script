@@ -1109,6 +1109,279 @@
      ]
     }
    ]
+  },
+  {
+   "id": "step2-send",
+   "step": 2,
+   "title": "Step 2: Save the output as a .txt file and send it to Liferay",
+   "intro": "How to copy the whole output of the script, save it as a .txt file, and send it to Liferay by e-mail or as a support ticket. The screens are from Liferay DXP 2026.Q4 and this page.",
+   "chapters": [
+    [
+     "Start",
+     "intro"
+    ],
+    [
+     "Select and copy",
+     "start"
+    ],
+    [
+     "Save as .txt",
+     "save"
+    ],
+    [
+     "E-mail",
+     "mail"
+    ],
+    [
+     "Support ticket",
+     "ticket"
+    ]
+   ],
+   "scenes": [
+    {
+     "id": "intro",
+     "chip": "Step 2",
+     "title": "Save the output and send it to Liferay",
+     "say": "Step two. Copy the whole output of the script, save it as a text file on your computer, and send it to Liferay.",
+     "cap": "Step 2. Copy the whole output of the script, save it as a .txt file on your computer, and send it to Liferay.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "Select the whole Output and copy it",
+       "Paste it into a text editor and save it as .txt",
+       "Name the file and check the last lines",
+       "Send it by e-mail or as a support ticket"
+      ]
+     },
+     "side": [
+      {
+       "label": "Shown here",
+       "html": "Liferay DXP 2026.Q4 and this page. Selecting and copying work the same on all versions."
+      }
+     ]
+    },
+    {
+     "id": "start",
+     "chip": "Step 2",
+     "title": "Click before “Key”",
+     "say": "In the Script console, click just before the word Key, at the start of the output.",
+     "cap": "In the Script console, click just before \"Key\", at the start of the Output.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "q2-start",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Liferay DXP 2026.Q4 · Server Administration → Script → Output",
+      "hl": [
+       0.255,
+       0.574,
+       0.47,
+       0.616
+      ],
+      "zoom": [
+       0.3,
+       0.6
+      ]
+     },
+     "side": [
+      {
+       "label": "Don't use Ctrl+A",
+       "html": "It also selects the menus of the page, which then end up in your file."
+      }
+     ]
+    },
+    {
+     "id": "end",
+     "chip": "Step 2",
+     "title": "Shift+click below the last line",
+     "say": "Scroll down to the end of the output. Hold Shift, and click just below the last line. The whole report is now selected. Copy it, with Control C, or Command C on a Mac.",
+     "cap": "Scroll down to the end of the Output. Hold Shift and click just below the last line: the whole report is now selected. Copy it with Ctrl+C, or Cmd+C on a Mac.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "q2-end",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Liferay DXP 2026.Q4 · Server Administration → Script → Output",
+      "hl": [
+       0.256,
+       0.912,
+       0.99,
+       0.988
+      ],
+      "zoom": [
+       0.3,
+       1.0
+      ],
+      "tagTop": true
+     },
+     "side": [
+      {
+       "label": "Copy",
+       "html": "<b>Ctrl+C</b> (Windows) or <b>Cmd+C</b> (Mac)"
+      }
+     ]
+    },
+    {
+     "id": "save",
+     "chip": "Step 2",
+     "title": "Save it as a .txt file",
+     "say": "Open a plain text editor: Notepad on Windows, or TextEdit on a Mac. Paste the report, and save it as plain text, as a dot T X T file.",
+     "cap": "Open a plain text editor: Notepad on Windows, or TextEdit on a Mac. Paste the report and save it as plain text, as a .txt file.",
+     "visual": {
+      "type": "file",
+      "name": "acme_dxp-2026.q4_upgrade-report_2026-12-10.txt",
+      "text": "\"Key\", \"Value\", \"Description\"\n\"infra_liferay_version\", \"7.4.13\", \"Liferay Digital Experience Platform 2026.Q4.1 …\"\n\"infra_app_server_id\", \"tomcat\", \"Via ServerDetector::getServerId\"\n\"infra_jvm\", \"21.0.13.1\", \"Via System properties of the JVM: …\"\n…\n\"uas_version\", \"0.11.2\"\n\"uas_target_liferay_version\", \"Liferay DXP 2026.Q4\"\n\"uas_private_data_masked\", \"false\"\n\"uas_start_date\", \"2026-12-10 05.05.44.00612 +0000\"\n\"uas_end_date\", \"2026-12-10 05.05.44.00847 +0000\"\n\"uas_duration\", \"0.235 seconds\"\n\"uas_section_durations\", \"226\", \"1_infra: 42 ms, …\""
+     },
+     "side": [
+      {
+       "label": "Windows",
+       "html": "<b>Notepad</b>: paste, then <b>File › Save As</b>, type <i>Text Documents (*.txt)</i>."
+      },
+      {
+       "label": "Mac",
+       "html": "<b>TextEdit</b>: <b>Format › Make Plain Text</b>, paste, then <b>File › Save</b>."
+      }
+     ]
+    },
+    {
+     "id": "name",
+     "chip": "Step 2",
+     "title": "Name the file and check it",
+     "say": "Name the file with your company, your Liferay version, and the date. Then check that the last lines start with U A S. If some lines say U A S error, send the file anyway.",
+     "cap": "Name the file with your company, your Liferay version and the date. Then check that the last lines start with \"uas_\". If some lines contain UAS ERROR, send the file anyway.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w2-save",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Liferay Upgrade Program · step 2",
+      "hl": [
+       0.231,
+       0.588,
+       0.821,
+       0.742
+      ],
+      "zoom": [
+       0.4,
+       0.66
+      ]
+     },
+     "side": [
+      {
+       "label": "File name",
+       "html": "<code>&lt;company&gt;_&lt;liferay-version&gt;_upgrade-report_&lt;yyyy-mm-dd&gt;.txt</code>"
+      },
+      {
+       "label": "Last lines",
+       "html": "<code>\"uas_end_date\"</code>, <code>\"uas_section_durations\"</code>, …"
+      }
+     ]
+    },
+    {
+     "id": "mail",
+     "chip": "Step 2",
+     "title": "Send it by e-mail",
+     "say": "To send it by e-mail, click Start the e-mail. Your e-mail program opens, with support at liferay dot com and the subject filled in. Add your company and your customer success contact first, and they are filled in too. Attach the file yourself.",
+     "cap": "To send it by e-mail, click Start the e-mail. Your e-mail program opens with support@liferay.com and the subject filled in. Add your company and your customer success contact first, and they are filled in too. Attach the file yourself.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w2-mail",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Liferay Upgrade Program · step 2",
+      "hl": [
+       0.214,
+       0.389,
+       0.334,
+       0.451
+      ],
+      "zoom": [
+       0.3,
+       0.5
+      ]
+     },
+     "side": [
+      {
+       "label": "To",
+       "html": "support@liferay.com, with your Liferay customer success contact in CC"
+      },
+      {
+       "label": "Attachment only",
+       "html": "Don't paste the report into a website or chat."
+      }
+     ]
+    },
+    {
+     "id": "ticket",
+     "chip": "Step 2",
+     "title": "Or open a support ticket",
+     "say": "Or, if you have a Liferay Help Center account, open a support ticket. Sign in at help dot liferay dot com, open a new ticket for your project, attach the file, and submit it. Liferay replies on the ticket.",
+     "cap": "Or, if you have a Liferay Help Center account, open a support ticket: sign in at help.liferay.com, open a new ticket for your project, attach the file and submit it. Liferay replies on the ticket.",
+     "visual": {
+      "type": "shot",
+      "img": [
+       [
+        "w2-ticket",
+        0
+       ]
+      ],
+      "at": 0.3,
+      "tag": "Liferay Upgrade Program · step 2",
+      "hl": [
+       0.214,
+       0.17,
+       0.821,
+       0.407
+      ],
+      "zoom": [
+       0.4,
+       0.3
+      ]
+     },
+     "side": [
+      {
+       "label": "What's in the report",
+       "html": "Technical details, but no content from your sites, and no passwords. To hide names and addresses, use the privacy option in step 1."
+      }
+     ]
+    },
+    {
+     "id": "next",
+     "chip": "Step 2",
+     "title": "Next: the health check",
+     "say": "That's step two. In step three, Liferay reviews your report, and carries out a free health check of your installation.",
+     "cap": "That's step 2. In step 3, Liferay reviews your report and carries out a free health check of your installation.",
+     "visual": {
+      "type": "title",
+      "items": [
+       "The report is with Liferay",
+       "Step 3: Liferay reviews it and carries out a free health check"
+      ]
+     },
+     "side": [
+      {
+       "label": "Next",
+       "html": "Step 3: Health check"
+      }
+     ]
+    }
+   ]
   }
  ]
 }
