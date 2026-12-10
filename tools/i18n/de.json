@@ -123,6 +123,7 @@
  "c59d743d": "<label for=\"company\">Unternehmensname</label><input type=\"text\" id=\"company\" autocomplete=\"organization\" placeholder=\"z. B. Acme\">",
  "c5edd6d6": "Skript auf UAT ausführen",
  "c5f4082c": "Unterstützt vom Liferay Upgrade Team",
+ "c80cc3ae": "Bei Liferay Portal CE 7.3 GA1 bis GA3 ist das Control Panel noch im Product Menu, wie in 7.2. Ab Liferay DXP 2026.Q2 öffnet sich das Control Panel als eigene Seite statt als Registerkarte im Global Menu; Server Administration steht dort unter <strong>System</strong>.",
  "cab641b2": "Vom Upgrade-Assessment bis zum Go-Live. Beginnen Sie mit dem Assessment: Ermitteln Sie Ihre Version, führen Sie das schreibgeschützte Skript in Ihrer UAT-Umgebung aus und senden Sie den Bericht an Liferay.",
  "cc46c830": "<label for=\"cc\">Customer-Success-Ansprechpartner (CC)</label><input type=\"email\" id=\"cc\" placeholder=\"name@liferay.com\">",
  "d15e6af4": "<a href=\"#phase-golive\"><span class=\"pn\">Phase 5 · Schritt 8</span><span class=\"pt\">Go-Live</span><span class=\"ps\">Go-Live, danach Support für Standardfunktionen (OOTB)</span><span class=\"team\">Liferay Support</span></a>",

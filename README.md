@@ -62,8 +62,11 @@ Or look it up yourself. Sign in as an administrator and open **Server Administra
 | --- | --- |
 | 6.1 | Go to > Control Panel > Server > Server Administration |
 | 6.2 | Admin > Control Panel > Configuration > Server Administration |
-| 7.0 - 7.3 | Product Menu (top left) > Control Panel > Configuration > Server Administration |
-| 7.4 and Quarterly Releases | Global Menu (grid icon, top right) > Control Panel > System > Server Administration |
+| 7.0 - 7.2 | Product Menu (top left) > Control Panel > Configuration > Server Administration |
+| 7.3, 7.4 and Quarterly Releases | Global Menu (grid icon, top right) > Control Panel > System > Server Administration |
+
+Liferay Portal CE 7.3 GA1 to GA3 still have the Control Panel in the Product Menu, as in 7.2. From Liferay DXP 2026.Q2,
+Control Panel opens as its own page instead of a tab in the Global Menu; Server Administration is listed under System.
 
 You can also go directly to the page:
 
@@ -126,6 +129,9 @@ A Quarterly Release script works for every patch of that quarter (for example `d
 2025.Q1.x).
 
 ## Step 1: Run the script
+
+A walkthrough with narration (English, about two minutes) shows where the Script console is on each version and how to
+run the script: [open the Script console and run the script](https://liferay-community-apac.github.io/liferay-upgrade-report-script/walkthroughs/step1-console.html).
 
 1. On your **UAT** environment, open **Server Administration** (see Step 0) and select the **Script** tab.
 2. Set **Language** to **Groovy**.
@@ -358,8 +364,8 @@ Web page translations: after changing any text of `index.html`, run `python3 too
 the entries that `python3 tools/i18n/i18n.py build` reports as missing in `tools/i18n/<lang>.json`, and run the build
 again (it writes `i18n.js` and checks that the translations keep the HTML, links and placeholders).
 
-Step 0 walkthroughs (`walkthroughs/`): the scenes, narration text and highlight boxes are in
-`tools/walkthroughs/step0.json`. Run `python3 tools/walkthroughs/build.py` after changing them. Changed narration is
+Walkthroughs (`walkthroughs/`, for steps 0 and 1): the scenes, narration text and highlight boxes are in
+`tools/walkthroughs/walkthroughs.json`. Run `python3 tools/walkthroughs/build.py` after changing them. Changed narration is
 read again with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (voice `af_heart`), locally: set
 `KOKORO_PYTHON` to a Python 3.10 - 3.12 that has `kokoro` and `soundfile` installed; ffmpeg is needed too. New
 screenshots go in `tools/walkthroughs/raw/<name>.png` (1600 x 900, not in git).

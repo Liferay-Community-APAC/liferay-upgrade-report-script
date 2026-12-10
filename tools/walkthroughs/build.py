@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the step 0 walkthroughs in walkthroughs/ from tools/walkthroughs/step0.json.
+"""Builds the walkthroughs in walkthroughs/ from tools/walkthroughs/walkthroughs.json.
 
   python3 tools/walkthroughs/build.py
 
@@ -87,6 +87,8 @@ def make_audio(voice, speed, todo):
 def page(conf, wt, data):
 	e = html.escape
 	title = wt["title"]
+	n = wt["step"]
+	anchor = f"../#step{n}"
 	items = "".join(
 		f'<li><a href="{e(s["href"])}">{e(s["chip"])} · {e(s["title"])}</a> {e(s["cap"])}</li>'
 		for s in data["scenes"])
@@ -103,12 +105,12 @@ def page(conf, wt, data):
 <script>if (new URLSearchParams(location.search).has("embed") && window.parent !== window) document.documentElement.classList.add("wt-embed");</script>
 </head>
 <body>
-<header class="wt-head"><a href="../">{e(conf["site"])}</a> › <a href="../#step0">Step 0</a></header>
+<header class="wt-head"><a href="../">{e(conf["site"])}</a> › <a href="{anchor}">Step {n}</a></header>
 <main class="wt-main">
 <h1>{e(title)}</h1>
-<p class="wt-intro">{e(wt["intro"])} <a href="../#step0">Open step 0</a> to follow along.</p>
+<p class="wt-intro">{e(wt["intro"])} <a href="{anchor}">Open step {n}</a> to follow along.</p>
 <div class="wt-player" data-src="{e(wt["id"])}"></div>
-<noscript><p>The walkthrough needs JavaScript. The steps are on the <a href="../#step0">Liferay Upgrade Program page</a>.</p></noscript>
+<noscript><p>The walkthrough needs JavaScript. The steps are on the <a href="{anchor}">Liferay Upgrade Program page</a>.</p></noscript>
 <h2>Transcript</h2>
 <ol class="wt-transcript">{items}</ol>
 </main>
@@ -120,7 +122,7 @@ def page(conf, wt, data):
 
 
 def main():
-	conf = json.loads((HERE / "step0.json").read_text())
+	conf = json.loads((HERE / "walkthroughs.json").read_text())
 	voice, speed = conf["voice"], conf["speed"]
 	index = json.loads(INDEX.read_text()) if INDEX.exists() else {}
 	used = {}
@@ -143,6 +145,8 @@ def main():
 
 	for wt in conf["walkthroughs"]:
 		scenes = []
+		n = wt["step"]
+		anchor = f"../#step{n}"
 
 		for s in wt["scenes"]:
 			cid = clip_id(voice, speed, s["say"])
@@ -152,13 +156,13 @@ def main():
 				visual["img"] = [[webp(name), at] for name, at in visual["img"]]
 
 			scenes.append({
-				"id": s["id"], "chip": s["chip"], "title": s["title"], "href": "../#step0",
+				"id": s["id"], "chip": s["chip"], "title": s["title"], "href": anchor,
 				"say": s["say"], "cap": s["cap"], "audio": f"audio/{cid}.mp3", "dur": index[cid],
 				"visual": visual, "side": s.get("side", [])})
 
 		data = {
-			"title": wt["title"], "intro": wt["intro"], "workbook": "../#step0", "lang": "en",
-			"strings": conf["strings"], "hideLinkEmbedded": True,
+			"title": wt["title"], "intro": wt["intro"], "workbook": anchor, "lang": "en",
+			"strings": {"inWorkbook": f"Open step {n}", "openStep": f"Open step {n} on the {conf['site']} page"}, "hideLinkEmbedded": True,
 			"chapters": wt["chapters"], "scenes": scenes}
 		out = OUT / f"{wt['id']}.html"
 

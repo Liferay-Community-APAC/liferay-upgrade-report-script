@@ -123,6 +123,7 @@
  "c59d743d": "<label for=\"company\">Company name</label><input type=\"text\" id=\"company\" autocomplete=\"organization\" placeholder=\"e.g. Acme\">",
  "c5edd6d6": "Run the script on UAT",
  "c5f4082c": "Supported by Liferay Upgrade Team",
+ "c80cc3ae": "Liferay Portal CE 7.3 GA1 to GA3 still have the Control Panel in the Product Menu, as in 7.2. From Liferay DXP 2026.Q2, Control Panel opens as its own page instead of a tab in the Global Menu; Server Administration is listed under <strong>System</strong>.",
  "cab641b2": "From the upgrade assessment to go-live. Start with the assessment: identify your version, run the read-only script on your UAT environment and send the report to Liferay.",
  "cc46c830": "<label for=\"cc\">Customer success contact (CC)</label><input type=\"email\" id=\"cc\" placeholder=\"name@liferay.com\">",
  "d15e6af4": "<a href=\"#phase-golive\"><span class=\"pn\">Phase 5 · Step 8</span><span class=\"pt\">Go-Live</span><span class=\"ps\">Go-live, then support for OOTB features</span><span class=\"team\">Liferay Support</span></a>",

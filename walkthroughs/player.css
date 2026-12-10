@@ -556,6 +556,11 @@ a {
 	position: absolute;
 }
 
+.wt-tag-top {
+	bottom: auto;
+	top: calc(var(--u) * 0.6);
+}
+
 /* The opening list */
 
 .wt-items {

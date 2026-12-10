@@ -315,10 +315,11 @@
                 <tbody data-noi18n>
                   <tr><td>6.1</td><td>Go to &gt; Control Panel &gt; Server &gt; Server Administration</td></tr>
                   <tr><td>6.2</td><td>Admin &gt; Control Panel &gt; Configuration &gt; Server Administration</td></tr>
-                  <tr><td>7.0 – 7.3</td><td>Product Menu (top left) &gt; Control Panel &gt; Configuration &gt; Server Administration</td></tr>
-                  <tr><td>7.4 and Quarterly Releases</td><td>Global Menu (grid icon, top right) &gt; Control Panel &gt; System &gt; Server Administration</td></tr>
+                  <tr><td>7.0 – 7.2</td><td>Product Menu (top left) &gt; Control Panel &gt; Configuration &gt; Server Administration</td></tr>
+                  <tr><td>7.3, 7.4 and Quarterly Releases</td><td>Global Menu (grid icon, top right) &gt; Control Panel &gt; System &gt; Server Administration</td></tr>
                 </tbody>
               </table></div>
+              <p class="hint" data-i18n="c80cc3ae">Liferay Portal CE 7.3 GA1 to GA3 still have the Control Panel in the Product Menu, as in 7.2. From Liferay DXP 2026.Q2, Control Panel opens as its own page instead of a tab in the Global Menu; Server Administration is listed under <strong>System</strong>.</p>
               <p class="hint" data-i18n="35322748">Menu names are shown as in English. If your Liferay is set to another language, look for the same menus in that language.</p>
               <p class="hint" data-i18n="82b468ca">Or open it directly: <code>https://&lt;your-server&gt;/group/control_panel/manage/-/server/resources</code> (6.x), or <code>https://&lt;your-server&gt;/group/guest/~/control_panel/manage?p_p_id=com_liferay_server_admin_web_portlet_ServerAdminPortlet</code> (7.0 and later).</p>
             </li>
@@ -388,6 +389,7 @@
           <li data-i18n="fee81019">Click <strong>Execute</strong> and wait until the page reloads (up to about half a minute). On large installations the <strong>Output</strong> then says that the report is still running in the background: wait a few minutes and click <strong>Execute</strong> again with the same script until the report appears. In a cluster, stay on the same server.</li>
           <li data-i18n="6361fa07">The result appears in the <strong>Output</strong> box. It starts with <code>"Key", "Value", "Description"</code> and ends with lines starting with <code>"uas_</code>.</li>
         </ol>
+        <div class="wt-box" data-wt="step1-console" data-min="2"></div>
         <details>
           <summary data-i18n="7535f962">No Script tab, no Groovy option, or the script is refused?</summary>
           <ul class="list">
@@ -606,7 +608,8 @@
     '7.0': 'Product Menu (top left) &gt; Control Panel &gt; Configuration &gt; Server Administration',
     '7.4': 'Global Menu (grid icon, top right) &gt; Control Panel &gt; System &gt; Server Administration'
   };
-  ['7.1', '7.2', '7.3'].forEach(function (v) { consolePaths[v] = consolePaths['7.0']; });
+  ['7.1', '7.2'].forEach(function (v) { consolePaths[v] = consolePaths['7.0']; });
+  consolePaths['7.3'] = consolePaths['7.4'] + ' (Portal CE 7.3 GA1 – GA3: ' + consolePaths['7.0'] + ')';
 
   var $ = function (id) { return document.getElementById(id); };
   var byId = {};
@@ -648,7 +651,7 @@
     });
   });
 
-  // ---- step 0 walkthroughs: the player page is loaded only when asked for --------------------------------
+  // ---- walkthroughs: the player page is loaded only when asked for --------------------------------------
   Array.prototype.forEach.call(document.querySelectorAll('.wt-box'), function (box) {
     var btn = document.createElement('button'), frame = null;
     btn.type = 'button';

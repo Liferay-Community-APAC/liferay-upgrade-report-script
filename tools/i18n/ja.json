@@ -123,6 +123,7 @@
  "c59d743d": "<label for=\"company\">会社名</label><input type=\"text\" id=\"company\" autocomplete=\"organization\" placeholder=\"例: Acme\">",
  "c5edd6d6": "UAT でスクリプトを実行",
  "c5f4082c": "Liferay Upgrade Team がサポート",
+ "c80cc3ae": "Liferay Portal CE 7.3 GA1～GA3 では、7.2 と同じく Control Panel は Product Menu にあります。Liferay DXP 2026.Q2 以降、Control Panel は Global Menu のタブではなく独立したページで開きます。Server Administration は <strong>System</strong> の下にあります。",
  "cab641b2": "アップグレードアセスメントから本番稼働まで。まずはアセスメントから始めましょう。バージョンを確認し、UAT 環境で読み取り専用スクリプトを実行して、レポートを Liferay に送付してください。",
  "cc46c830": "<label for=\"cc\">カスタマーサクセス担当者（CC）</label><input type=\"email\" id=\"cc\" placeholder=\"name@liferay.com\">",
  "d15e6af4": "<a href=\"#phase-golive\"><span class=\"pn\">フェーズ 5 · ステップ 8</span><span class=\"pt\">本番稼働</span><span class=\"ps\">本番稼働と標準機能（OOTB）のサポート</span><span class=\"team\">Liferay Support</span></a>",

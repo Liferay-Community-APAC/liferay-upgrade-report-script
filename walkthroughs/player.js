@@ -393,7 +393,7 @@
 			frame.append(zoom);
 
 			if (v.tag) {
-				frame.append(el("div", "wt-tag", v.tag));
+				frame.append(el("div", v.tagTop ? "wt-tag wt-tag-top" : "wt-tag", v.tag));
 			}
 
 			visualEl.append(frame);
