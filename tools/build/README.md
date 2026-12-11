@@ -31,4 +31,5 @@ Rules for script code (they keep the scripts working when a module is not active
   `uasHeavyGuard` for parts that scan large tables, and `uasSafetyCheck(true)` in long loops, so that they are skipped
   (or stop early) when memory or time runs short.
 - Open database connections with `uasProtectConnection(DataAccess.getConnection())` (the build adds it).
+- Code that goes into the 6.x scripts must work with the older Groovy of Liferay 6.1 / 6.2: no `@Field`, and use `binding.variables.containsKey(name)` instead of `binding.hasVariable(name)`, and no `take(n)` or `find()` without a closure: that Groovy (1.7) lacks them.
 - Keep the output format: `"key", "value", "description"`, one key per line.

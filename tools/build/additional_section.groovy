@@ -83,7 +83,7 @@ def invoke__7_additional_info_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine('data_dl_total_size_bytes', totalSize,
                     "Latest versions of all Documents and Media files: ${humanSize(totalSize)}, largest file: ${humanSize(largest)} (from DLFileEntry.size)")
             println UASUtils.toCSVLine('data_dl_files_by_mime_type', byMime.size(),
-                    "mimeType, files, size (largest first, top 25):\n${byMime.take(25).collect { " - ${it.mimeType}, ${it.count}, ${humanSize(it.size)}" }.join('\n')}")
+                    "mimeType, files, size (largest first, top 25):\n${(byMime as List).subList(0, Math.min(25, byMime.size())).collect { " - ${it.mimeType}, ${it.count}, ${humanSize(it.size)}" }.join('\n')}")
 
             def versionsSumQuery = com.liferay.document.library.kernel.service.DLFileVersionLocalServiceUtil.dynamicQuery()
             versionsSumQuery.setProjection(projections.sum('size'))

@@ -18,7 +18,7 @@ def uasSafetyLimits() {
 }
 
 def uasSafetyState() {
-    def state = binding.hasVariable('_uasSafetyState') ? binding.getVariable('_uasSafetyState') : null
+    def state = binding.variables.containsKey('_uasSafetyState') ? binding.getVariable('_uasSafetyState') : null
     if (!(state instanceof Map)) {
         state = [started: System.currentTimeMillis(), skipped: new LinkedHashMap(), partial: new LinkedHashMap(), outOfMemory: false]
         binding.setVariable('_uasSafetyState', state)
@@ -27,7 +27,7 @@ def uasSafetyState() {
 }
 
 def uasSafetyJob() {
-    def job = binding.hasVariable('uasJob') ? binding.getVariable('uasJob') : null
+    def job = binding.variables.containsKey('uasJob') ? binding.getVariable('uasJob') : null
     return job instanceof Map ? (Map) job : null
 }
 

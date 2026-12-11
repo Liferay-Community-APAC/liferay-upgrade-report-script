@@ -712,7 +712,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                         if (!library.containsKey(id)) {
                             library[id] = entry.name
                             if (libraryExamples.size() < 10) {
-                                libraryExamples << "   ${entry.name} (key ${entry.fragmentEntryKey}, group ${entry.groupId}): ${tags.take(3).join(' ')}".toString()
+                                libraryExamples << "   ${entry.name} (key ${entry.fragmentEntryKey}, group ${entry.groupId}): ${(tags as List).subList(0, Math.min(3, tags.size())).join(' ')}".toString()
                             }
                         }
                     }
@@ -726,7 +726,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                         pageFragments++
                         plids << link.plid
                         if (pageExamples.size() < 10) {
-                            pageExamples << "   page plid ${link.plid}, group ${link.groupId}, fragment entry link ${link.fragmentEntryLinkId}: ${tags.take(3).join(' ')}".toString()
+                            pageExamples << "   page plid ${link.plid}, group ${link.groupId}, fragment entry link ${link.fragmentEntryLinkId}: ${(tags as List).subList(0, Math.min(3, tags.size())).join(' ')}".toString()
                         }
                     }
                 }
@@ -796,7 +796,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                                 }
                             }
                             if (where) {
-                                found << "${artifact.name}: ${where.take(5).join(', ')}".toString()
+                                found << "${artifact.name}: ${(where as List).subList(0, Math.min(5, where.size())).join(', ')}".toString()
                             }
                         } catch (Throwable ignored) {
                         } finally {

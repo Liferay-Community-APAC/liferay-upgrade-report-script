@@ -73,7 +73,7 @@ def uasGuard(List<String> keys, boolean heavy, Closure body) {
         keys.each { key -> println UASUtils.toCSVLine(key, '', message) }
         return
     }
-    def originalOut = binding.hasVariable('out') ? binding.getVariable('out') : null
+    def originalOut = binding.variables.containsKey('out') ? binding.getVariable('out') : null
     def buffer = new StringWriter()
     Throwable error = null
     try {
@@ -106,7 +106,7 @@ def uasGuard(List<String> keys, boolean heavy, Closure body) {
 def uasTimed(Map<String, Object> timings, String name, Closure body) {
     long start = System.currentTimeMillis()
     // progress shown while the report runs in the background (see uasRunReportInBackground)
-    def job = binding.hasVariable('uasJob') ? binding.getVariable('uasJob') : null
+    def job = binding.variables.containsKey('uasJob') ? binding.getVariable('uasJob') : null
     if (job instanceof Map) {
         job['section'] = name
         job['sectionIndex'] = timings.size() + 1

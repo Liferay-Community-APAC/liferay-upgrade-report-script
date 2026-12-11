@@ -452,7 +452,7 @@ def uasGuard(List<String> keys, boolean heavy, Closure body) {
         keys.each { key -> println UASUtils.toCSVLine(key, '', message) }
         return
     }
-    def originalOut = binding.hasVariable('out') ? binding.getVariable('out') : null
+    def originalOut = binding.variables.containsKey('out') ? binding.getVariable('out') : null
     def buffer = new StringWriter()
     Throwable error = null
     try {
@@ -485,7 +485,7 @@ def uasGuard(List<String> keys, boolean heavy, Closure body) {
 def uasTimed(Map<String, Object> timings, String name, Closure body) {
     long start = System.currentTimeMillis()
     // progress shown while the report runs in the background (see uasRunReportInBackground)
-    def job = binding.hasVariable('uasJob') ? binding.getVariable('uasJob') : null
+    def job = binding.variables.containsKey('uasJob') ? binding.getVariable('uasJob') : null
     if (job instanceof Map) {
         job['section'] = name
         job['sectionIndex'] = timings.size() + 1
@@ -2654,7 +2654,7 @@ def invoke__7_additional_info_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine('data_dl_total_size_bytes', totalSize,
                     "Latest versions of all Documents and Media files: ${humanSize(totalSize)}, largest file: ${humanSize(largest)} (from DLFileEntry.size)")
             println UASUtils.toCSVLine('data_dl_files_by_mime_type', byMime.size(),
-                    "mimeType, files, size (largest first, top 25):\n${byMime.take(25).collect { " - ${it.mimeType}, ${it.count}, ${humanSize(it.size)}" }.join('\n')}")
+                    "mimeType, files, size (largest first, top 25):\n${(byMime as List).subList(0, Math.min(25, byMime.size())).collect { " - ${it.mimeType}, ${it.count}, ${humanSize(it.size)}" }.join('\n')}")
 
             def versionsSumQuery = com.liferay.document.library.kernel.service.DLFileVersionLocalServiceUtil.dynamicQuery()
             versionsSumQuery.setProjection(projections.sum('size'))
@@ -2859,7 +2859,7 @@ def invoke__1_hosting_groovy(Map<String, Object> uasContext) {
             signals << 'host names on lxc.liferay.com (Liferay SaaS)'
         }
         if (!lcpVars.isEmpty()) {
-            signals << "Liferay Cloud environment variables (${lcpVars.size()}: ${lcpVars.take(5).join(', ')}${lcpVars.size() > 5 ? ', ...' : ''})"
+            signals << "Liferay Cloud environment variables (${lcpVars.size()}: ${(lcpVars as List).subList(0, Math.min(5, lcpVars.size())).join(', ')}${lcpVars.size() > 5 ? ', ...' : ''})"
         }
         if (hostSuffix(['.lfr.cloud'])) {
             signals << 'host names on lfr.cloud (Liferay Cloud)'
@@ -3713,7 +3713,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                         if (!library.containsKey(id)) {
                             library[id] = entry.name
                             if (libraryExamples.size() < 10) {
-                                libraryExamples << "   ${entry.name} (key ${entry.fragmentEntryKey}, group ${entry.groupId}): ${tags.take(3).join(' ')}".toString()
+                                libraryExamples << "   ${entry.name} (key ${entry.fragmentEntryKey}, group ${entry.groupId}): ${(tags as List).subList(0, Math.min(3, tags.size())).join(' ')}".toString()
                             }
                         }
                     }
@@ -3727,7 +3727,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                         pageFragments++
                         plids << link.plid
                         if (pageExamples.size() < 10) {
-                            pageExamples << "   page plid ${link.plid}, group ${link.groupId}, fragment entry link ${link.fragmentEntryLinkId}: ${tags.take(3).join(' ')}".toString()
+                            pageExamples << "   page plid ${link.plid}, group ${link.groupId}, fragment entry link ${link.fragmentEntryLinkId}: ${(tags as List).subList(0, Math.min(3, tags.size())).join(' ')}".toString()
                         }
                     }
                 }
@@ -3797,7 +3797,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
                                 }
                             }
                             if (where) {
-                                found << "${artifact.name}: ${where.take(5).join(', ')}".toString()
+                                found << "${artifact.name}: ${(where as List).subList(0, Math.min(5, where.size())).join(', ')}".toString()
                             }
                         } catch (Throwable ignored) {
                         } finally {
@@ -4002,7 +4002,7 @@ def uasSafetyLimits() {
 }
 
 def uasSafetyState() {
-    def state = binding.hasVariable('_uasSafetyState') ? binding.getVariable('_uasSafetyState') : null
+    def state = binding.variables.containsKey('_uasSafetyState') ? binding.getVariable('_uasSafetyState') : null
     if (!(state instanceof Map)) {
         state = [started: System.currentTimeMillis(), skipped: new LinkedHashMap(), partial: new LinkedHashMap(), outOfMemory: false]
         binding.setVariable('_uasSafetyState', state)
@@ -4011,7 +4011,7 @@ def uasSafetyState() {
 }
 
 def uasSafetyJob() {
-    def job = binding.hasVariable('uasJob') ? binding.getVariable('uasJob') : null
+    def job = binding.variables.containsKey('uasJob') ? binding.getVariable('uasJob') : null
     return job instanceof Map ? (Map) job : null
 }
 
@@ -4250,7 +4250,7 @@ def uasQueryRowEstimates(java.sql.Connection connection) {
 // the next runs of the script show the progress or, once it is finished, the report (shown again on every run for
 // one hour after it finished). Nothing is written to the database or to files: the report is kept in memory.
 def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount, boolean stop = false) {
-    def pageOut = binding.hasVariable('out') ? binding.getVariable('out') : null
+    def pageOut = binding.variables.containsKey('out') ? binding.getVariable('out') : null
     def say = { text ->
         if (pageOut != null) {
             pageOut.print(text.toString())
@@ -4308,7 +4308,9 @@ def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int w
 
     def progress = { boolean withLastItem ->
         def lines = job['output'].toString().readLines()
-        def lastKey = lines.reverse().find { it.startsWith('"') }?.tokenize('"')?.find()
+        def lastLine = lines.reverse().find { it.startsWith('"') }
+        // tokenize(...)[0], not find() without a closure: that fails on the Groovy of Liferay 6.x
+        def lastKey = lastLine ? lastLine.tokenize('"')[0] : null
         int index = job['sectionIndex'] as int
         String text
         if (sectionCount > 0 && index > 0) {

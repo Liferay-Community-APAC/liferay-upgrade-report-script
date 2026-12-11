@@ -94,7 +94,7 @@ def invoke__1_hosting_groovy(Map<String, Object> uasContext) {
             signals << 'host names on lxc.liferay.com (Liferay SaaS)'
         }
         if (!lcpVars.isEmpty()) {
-            signals << "Liferay Cloud environment variables (${lcpVars.size()}: ${lcpVars.take(5).join(', ')}${lcpVars.size() > 5 ? ', ...' : ''})"
+            signals << "Liferay Cloud environment variables (${lcpVars.size()}: ${(lcpVars as List).subList(0, Math.min(5, lcpVars.size())).join(', ')}${lcpVars.size() > 5 ? ', ...' : ''})"
         }
         if (hostSuffix(['.lfr.cloud'])) {
             signals << 'host names on lfr.cloud (Liferay Cloud)'

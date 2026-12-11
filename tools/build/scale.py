@@ -100,7 +100,7 @@ def uasQueryRowEstimates(java.sql.Connection connection) {
 // the next runs of the script show the progress or, once it is finished, the report (shown again on every run for
 // one hour after it finished). Nothing is written to the database or to files: the report is kept in memory.
 def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount, boolean stop = false) {
-    def pageOut = binding.hasVariable('out') ? binding.getVariable('out') : null
+    def pageOut = binding.variables.containsKey('out') ? binding.getVariable('out') : null
     def say = { text ->
         if (pageOut != null) {
             pageOut.print(text.toString())
@@ -158,7 +158,9 @@ def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int w
 
     def progress = { boolean withLastItem ->
         def lines = job['output'].toString().readLines()
-        def lastKey = lines.reverse().find { it.startsWith('"') }?.tokenize('"')?.find()
+        def lastLine = lines.reverse().find { it.startsWith('"') }
+        // tokenize(...)[0], not find() without a closure: that fails on the Groovy of Liferay 6.x
+        def lastKey = lastLine ? lastLine.tokenize('"')[0] : null
         int index = job['sectionIndex'] as int
         String text
         if (sectionCount > 0 && index > 0) {
