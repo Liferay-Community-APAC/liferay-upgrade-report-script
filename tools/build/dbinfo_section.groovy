@@ -24,7 +24,7 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             DB db = DBManagerUtil.getDB()
             DBType dbType = db.getDBType()
 
-            connection = DataAccess.getConnection()
+            connection = uasProtectConnection(DataAccess.getConnection())
 
             DatabaseMetaData metadata = connection.getMetaData()
 
@@ -70,6 +70,18 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
                     estimated << tableName
                     return
                 }
+                // not safe to count (low memory, time limit or stopped): the estimate if there is one, otherwise not counted
+                String skip = uasSafetyCheck(true)
+                if (skip != null) {
+                    uasSafetySkipped(skip, 'exact row counts of data_tables_info', true)
+                    if (estimate != null) {
+                        tables << [name: tableName, rows: estimate]
+                        estimated << tableName
+                    } else {
+                        unreadable << "${tableName}: not counted to protect the server (${uasSafetyReason(skip)})"
+                    }
+                    return
+                }
                 def statement = null
                 ResultSet countResult = null
                 try {
@@ -98,7 +110,7 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine('data_tables_count', "${tables.size()}", "")
             println UASUtils.toCSVLine('data_tables_info', "", "${tableDetails.toString()}")
             println UASUtils.toCSVLine('data_tables_unreadable_count', unreadable.size(),
-                    "Tables that could not be counted (query timeout ${queryTimeoutSeconds}s or error):\n${unreadable.collect { " - ${it}" }.join('\n')}")
+                    "Tables that could not be counted (query timeout ${queryTimeoutSeconds}s, error, or not counted to protect the server):\n${unreadable.collect { " - ${it}" }.join('\n')}")
             def estimatedCounts = [:]
             try {
                 estimatedCounts.putAll(_uasEstimatedCounts)

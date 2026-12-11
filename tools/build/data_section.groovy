@@ -72,12 +72,23 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
                 }
                 def wc = []
                 def adt = []
-                DDMTemplateLocalServiceUtil.getDDMTemplates(QueryUtil.ALL_POS, QueryUtil.ALL_POS).each { template ->
+                // A few columns per template instead of the template objects (with their script text), so that
+                // installations with many templates do not fill the memory
+                def templateQuery = DDMTemplateLocalServiceUtil.dynamicQuery()
+                templateQuery.setProjection(ProjectionFactoryUtil.projectionList()
+                        .add(ProjectionFactoryUtil.property('classNameId'))
+                        .add(ProjectionFactoryUtil.property('templateKey'))
+                        .add(ProjectionFactoryUtil.property('userId'))
+                        .add(ProjectionFactoryUtil.property('language'))
+                        .add(ProjectionFactoryUtil.property('templateId')))
+                DDMTemplateLocalServiceUtil.dynamicQuery(templateQuery).each { row ->
+                    def template = [classNameId: row[0] as long, templateKey: row[1] as String, userId: row[2] as long, language: row[3] as String,
+                                    templateId: row[4] as long]
                     // Ignore BASIC-WEB-CONTENT
-                    if (template.getClassNameId() == wcTemplateClassnameId && template.getTemplateKey() != 'BASIC-WEB-CONTENT') {
+                    if (template.classNameId == wcTemplateClassnameId && template.templateKey != 'BASIC-WEB-CONTENT') {
                         wc << template
                     // Only show custom ADTs
-                    } else if (!(template.getUserId() in defaultUserIds)) {
+                    } else if (!(template.userId in defaultUserIds)) {
                         adt << template
                     }
                 }
@@ -133,7 +144,7 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
                 println UASUtils.toCSVLine("data_page_templates_count", "${uasClass('com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalServiceUtil').getLayoutPageTemplateEntriesCount()}", "")
             }
         }
-        uasGuard(['data_used_custom_portlets_count', 'data_used_liferay_portlets_count']) {
+        uasHeavyGuard(['data_used_custom_portlets_count', 'data_used_liferay_portlets_count']) {
             // Distinct portlet IDs only, instead of loading every portlet preferences row into memory
             def portletIdQuery = PortletPreferencesLocalServiceUtil.dynamicQuery()
             portletIdQuery.setProjection(ProjectionFactoryUtil.distinct(ProjectionFactoryUtil.property('portletId')))
@@ -175,13 +186,13 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
             webContentTemplatesByLang.each { lang, templates ->
                 println UASUtils.toCSVLine(
                         "data_wc_templates_by_lang_${lang}_count", templates.size(),
-                        "Custom WC templates with '${lang}' as the language:\n${templates.collect { " - ${it.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
+                        "Custom WC templates with '${lang}' as the language:\n${templates.collect { " - ${DDMTemplateLocalServiceUtil.fetchDDMTemplate(it.templateId)?.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
             }
 
             adtTemplatesByLang.each { lang, templates ->
                 println UASUtils.toCSVLine(
                         "data_adt_templates_by_lang_${lang}_count", templates.size(),
-                        "Custom ADT templates with '${lang}' as the language:\n${templates.collect { " - ${it.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
+                        "Custom ADT templates with '${lang}' as the language:\n${templates.collect { " - ${DDMTemplateLocalServiceUtil.fetchDDMTemplate(it.templateId)?.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
             }
         }
 

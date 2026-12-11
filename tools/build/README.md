@@ -19,6 +19,7 @@ tools/build/build_all.sh
 | `ce_section.groovy` | the CE-only section of the `ce_*` scripts (via `gen_ce.py`, from the matching EE / DXP script) |
 | `harden.py` | applies the shared sections and robustness fixes to the template and to `dxp_7_0` - `dxp_7_3` (idempotent) |
 | `scale.py` | row estimates for very large tables and the background report run (`uasRunReportInBackground`, `UAS_WAIT_SECONDS`) in all scripts |
+| `safety_section.groovy`, `safety.py` | server protection in all scripts: memory and time checks before each part (heavy parts first), the `UAS_STOP` setting, statement time-outs and no locks on SQL Server / DB2 (`uasProtectConnection`), and the `uas_report_completeness` line (full or light report) |
 | `sections.py` | sets the section count used in the progress messages of the background report run ("section 4 of 9") |
 
 `build_all.sh` can be run any number of times: a second run does not change any file.
@@ -26,5 +27,8 @@ tools/build/build_all.sh
 Rules for script code (they keep the scripts working when a module is not active):
 
 - Import only portal-kernel / portal-impl classes. Load classes of OSGi modules with `uasClass('fully.qualified.Name')`.
-- Wrap every independent part of the report in `uasGuard([keys]) { ... }` so a failure only affects its own keys.
+- Wrap every independent part of the report in `uasGuard([keys]) { ... }` so a failure only affects its own keys. Use
+  `uasHeavyGuard` for parts that scan large tables, and `uasSafetyCheck(true)` in long loops, so that they are skipped
+  (or stop early) when memory or time runs short.
+- Open database connections with `uasProtectConnection(DataAccess.getConnection())` (the build adds it).
 - Keep the output format: `"key", "value", "description"`, one key per line.

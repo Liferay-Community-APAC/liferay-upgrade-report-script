@@ -53,6 +53,12 @@ def invoke__7_additional_info_groovy(Map<String, Object> uasContext) {
         // ------------------------------------------------------------------
         // Documents and Media storage (sizes from the database; the file store itself is not read)
         // ------------------------------------------------------------------
+        // sums over every file and file version: a heavy part, skipped when it is not safe (see _uas_safety.groovy)
+        String sizeSkip = uasSafetyCheck(true)
+        if (sizeSkip != null) {
+            String message = uasSafetySkipped(sizeSkip, 'Documents and Media sizes (data_dl_*_size_bytes)')
+            ['data_dl_total_size_bytes', 'data_dl_files_by_mime_type', 'data_dl_all_versions_size_bytes'].each { println UASUtils.toCSVLine(it, '', message) }
+        } else {
         try {
             def dlFileEntryService = com.liferay.document.library.kernel.service.DLFileEntryLocalServiceUtil
             def projections = com.liferay.portal.kernel.dao.orm.ProjectionFactoryUtil
@@ -86,6 +92,7 @@ def invoke__7_additional_info_groovy(Map<String, Object> uasContext) {
                     "All versions of all Documents and Media files: ${humanSize(versionsSize)} (approximate size of the file store to migrate)")
         } catch (Throwable t) {
             println UASUtils.toCSVLine('data_dl_total_size_bytes', '', "n/a - ${t}")
+        }
         }
 
         // ------------------------------------------------------------------

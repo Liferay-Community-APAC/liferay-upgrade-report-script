@@ -57,7 +57,22 @@ def uasBundleContext() {
     return null
 }
 
+// - uasHeavyGuard: as uasGuard, for parts that scan large tables: skipped earlier (see _uas_safety.groovy).
+def uasHeavyGuard(List<String> keys, Closure body) {
+    uasGuard(keys, true, body)
+}
+
 def uasGuard(List<String> keys, Closure body) {
+    uasGuard(keys, false, body)
+}
+
+def uasGuard(List<String> keys, boolean heavy, Closure body) {
+    String skip = uasSafetyCheck(heavy)
+    if (skip != null) {
+        String message = uasSafetySkipped(skip, keys.join(', '))
+        keys.each { key -> println UASUtils.toCSVLine(key, '', message) }
+        return
+    }
     def originalOut = binding.hasVariable('out') ? binding.getVariable('out') : null
     def buffer = new StringWriter()
     Throwable error = null
@@ -80,7 +95,8 @@ def uasGuard(List<String> keys, Closure body) {
         print(text)
     }
     if (error != null) {
-        def message = "n/a - ${error.class.name}: ${error.message}".toString()
+        def message = uasSafetyOutOfMemory(error) ? uasSafetySkipped('memory', keys.join(', ')) :
+                "n/a - ${error.class.name}: ${error.message}".toString()
         keys.findAll { key -> !text.contains('"' + key + '", ') }.each { key ->
             println UASUtils.toCSVLine(key, '', message)
         }
@@ -96,10 +112,22 @@ def uasTimed(Map<String, Object> timings, String name, Closure body) {
         job['sectionIndex'] = timings.size() + 1
         job['sectionStarted'] = start
     }
+    // a section is skipped only when the report was stopped or the server is very low on memory; heavy parts
+    // inside the sections check for themselves (uasHeavyGuard, uasSafetyCheck(true))
+    String skip = uasSafetyCheck(false)
+    if (skip != null) {
+        println UASUtils.toCSVLine("uas_skipped_${name}".toString(), '', uasSafetySkipped(skip, "section ${name}".toString()))
+        timings[name] = 0L
+        return
+    }
     try {
         body()
     } catch (Throwable t) {
-        println "UAS ERROR: '${name}' failed: ${t}"
+        if (uasSafetyOutOfMemory(t)) {
+            println UASUtils.toCSVLine("uas_skipped_${name}".toString(), '', uasSafetySkipped('memory', "rest of section ${name}".toString(), true))
+        } else {
+            println "UAS ERROR: '${name}' failed: ${t}"
+        }
     } finally {
         timings[name] = System.currentTimeMillis() - start
     }

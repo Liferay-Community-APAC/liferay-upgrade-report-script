@@ -399,6 +399,14 @@
             <li data-i18n="20650e32">If you still can't run it, tell Liferay your version and what you see; we'll help.</li>
           </ul>
         </details>
+        <details>
+          <summary data-i18n="f070dfaa">Is it safe to run? Can I stop it?</summary>
+          <ul class="list">
+            <li data-i18n="2e341195">The script only reads. It runs at low priority, gives each database query a time limit, doesn't lock data on SQL Server or DB2, and watches the free memory of the server.</li>
+            <li data-i18n="ba273e0f">If memory gets low or the run takes longer than 30 minutes, it skips the heavy parts and still finishes with a <em>light report</em>: the line <code>"uas_report_completeness"</code> then says <code>light</code> and lists what was skipped. Send it as it is.</li>
+            <li data-i18n="7424a579">To stop a running report, change <code>def UAS_STOP = false</code> to <code>def UAS_STOP = true</code> near the top of the script and click <strong>Execute</strong>. It stops within a few seconds and shows the parts it had finished. Set it back to <code>false</code> to run the report again.</li>
+          </ul>
+        </details>
       </div>
     </section>
 

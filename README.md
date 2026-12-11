@@ -156,6 +156,13 @@ run the script: [open the Script console and run the script](https://liferay-com
    - A report that finished in the background is shown again on every click for one hour; a click after that starts
      a new run. Nothing is written to the database or to files: the report is kept in memory on the server.
    - If a run has not moved on for an hour, the **Output** says it may be stuck. Send that message to Liferay.
+   - The script protects the server: it only reads, runs at low priority, gives each database query a time limit,
+     doesn't lock data on SQL Server or DB2, and watches the free memory of the server. If memory gets low or the
+     run takes longer than 30 minutes, it skips the heavy parts and still finishes with a *light report*: the line
+     `"uas_report_completeness"` then says `light` and lists what was skipped. Send it as it is.
+   - To stop a running report, change `def UAS_STOP = false` to `def UAS_STOP = true` near the top of the script
+     and click **Execute**. It stops within a few seconds and shows the parts it had finished. Set it back to
+     `false` to run the report again.
 6. The result appears in the **Output** box below the script. It starts with `"Key", "Value", "Description"` and
    ends with lines starting with `"uas_`.
 

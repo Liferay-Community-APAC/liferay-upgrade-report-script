@@ -106,6 +106,14 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
         def restrictions = com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil
         def layoutService = com.liferay.portal.kernel.service.LayoutLocalServiceUtil
 
+        // Scans of the portlet preferences and of the widget pages: skipped (or stopped early, then marked partial)
+        // when it is not safe to continue, see _uas_safety.groovy
+        String widgetSkip = uasSafetyCheck(true)
+        String widgetPartial = null
+        if (widgetSkip != null) {
+            String message = uasSafetySkipped(widgetSkip, 'widgets on pages (widget_*_pages_count)')
+            widgetChecks.each { check -> report("${check.key}_pages_count", null, message, '') }
+        } else {
         try {
             def preferencesService = com.liferay.portal.kernel.service.PortletPreferencesLocalServiceUtil
             def matchesCheck = { String portletId ->
@@ -144,12 +152,16 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             def statement = null
             def resultSet = null
             try {
-                connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+                connection = uasProtectConnection(com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection())
                 statement = connection.prepareStatement(sql, java.sql.ResultSet.TYPE_FORWARD_ONLY, java.sql.ResultSet.CONCUR_READ_ONLY)
                 widgetPatterns.eachWithIndex { pattern, index -> statement.setString(index + 1, '%' + pattern + '%') }
                 statement.setFetchSize(5000)
                 resultSet = statement.executeQuery()
+                long scanned = 0L
                 while (resultSet.next()) {
+                    if (++scanned % 5000L == 0L && (widgetPartial = uasSafetyCheck(true)) != null) {
+                        break
+                    }
                     String portletId = resultSet.getString(1)
                     if (portletId == null) {
                         continue
@@ -183,7 +195,10 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             }
             long widgetPages = layoutService.dynamicQueryCount(widgetPagesQuery())
             int batchSize = 500
-            for (int batchStart = 0; batchStart < widgetPages; batchStart += batchSize) {
+            for (int batchStart = 0; batchStart < widgetPages && widgetPartial == null; batchStart += batchSize) {
+                if ((widgetPartial = uasSafetyCheck(true)) != null) {
+                    break
+                }
                 def query = widgetPagesQuery()
                 query.setProjection(projections.projectionList()
                         .add(projections.property('plid'))
@@ -222,11 +237,15 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             widgetChecks.each { check ->
                 def matchingIds = portletIdToPlids.keySet().findAll { id -> id.startsWith('com_liferay_') && check.patterns.any { id.contains(it) } }
                 def pages = matchingIds.collect { portletIdToPlids[it] }.flatten().findAll { !(it in controlPanelPlids) }.unique()
-                report("${check.key}_pages_count", pages.size(), check.status,
-                        matchingIds ? "Pages using it: ${pages.size()}, widget IDs: ${matchingIds.sort().join(', ')}" : '')
+                String details = matchingIds ? "Pages using it: ${pages.size()}, widget IDs: ${matchingIds.sort().join(', ')}" : ''
+                if (widgetPartial != null) {
+                    details = (details ? details + '; ' : '') + uasSafetySkipped(widgetPartial, 'widgets on pages (widget_*_pages_count)', true) + ' (at least this many pages)'
+                }
+                report("${check.key}_pages_count", pages.size(), check.status, details)
             }
         } catch (Throwable t) {
             report('widgets_pages_count', null, "n/a - ${t}", '')
+        }
         }
 
         // ------------------------------------------------------------------
@@ -497,10 +516,10 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
 
         // Velocity (VM) templates for web content / widgets
         try {
-            def vmTemplates = com.liferay.dynamic.data.mapping.service.DDMTemplateLocalServiceUtil.getDDMTemplates(-1, -1).findAll {
-                it.language == 'vm'
-            }
-            report('velocity_templates_count', vmTemplates.size(),
+            def templateService = com.liferay.dynamic.data.mapping.service.DDMTemplateLocalServiceUtil
+            def vmQuery = templateService.dynamicQuery()
+            vmQuery.add(restrictions.eq('language', 'vm'))
+            report('velocity_templates_count', templateService.dynamicQueryCount(vmQuery),
                     'Velocity (vm) web content / widget templates: migrate to FreeMarker (see data_wc_templates_by_lang_vm_count, data_adt_templates_by_lang_vm_count)', '')
         } catch (Throwable t) {
             report('velocity_templates_count', null, "n/a - ${t}", '')

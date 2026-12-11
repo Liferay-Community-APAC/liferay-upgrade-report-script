@@ -24,10 +24,19 @@ def UAS_MASK_PRIVATE_DATA = false
 def UAS_WAIT_SECONDS = 25
 // ---------------------------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------------------------
+// STOP
+// Set to true and click Execute to stop a report that is running in the background on this server, for example
+// when the server is busy. The parts it had finished are shown as a light report. Set it back to false to run the
+// report again. (The report also protects the server by itself: it skips heavy parts when memory or time runs
+// short, and says so in its last line, uas_report_completeness.)
+def UAS_STOP = false
+// ---------------------------------------------------------------------------------------------------------------
+
 // the @...@ tokens can in theory contain ' or ", so use a safe way to write these as Groovy String literals
 def uasMetadata = [
         projectVersion: """\
-                0.11.2
+                0.12.0
             """.trim(),
         sourceSetLabel: """\
                 Liferay DXP 7.4
@@ -427,7 +436,22 @@ def uasBundleContext() {
     return null
 }
 
+// - uasHeavyGuard: as uasGuard, for parts that scan large tables: skipped earlier (see _uas_safety.groovy).
+def uasHeavyGuard(List<String> keys, Closure body) {
+    uasGuard(keys, true, body)
+}
+
 def uasGuard(List<String> keys, Closure body) {
+    uasGuard(keys, false, body)
+}
+
+def uasGuard(List<String> keys, boolean heavy, Closure body) {
+    String skip = uasSafetyCheck(heavy)
+    if (skip != null) {
+        String message = uasSafetySkipped(skip, keys.join(', '))
+        keys.each { key -> println UASUtils.toCSVLine(key, '', message) }
+        return
+    }
     def originalOut = binding.hasVariable('out') ? binding.getVariable('out') : null
     def buffer = new StringWriter()
     Throwable error = null
@@ -450,7 +474,8 @@ def uasGuard(List<String> keys, Closure body) {
         print(text)
     }
     if (error != null) {
-        def message = "n/a - ${error.class.name}: ${error.message}".toString()
+        def message = uasSafetyOutOfMemory(error) ? uasSafetySkipped('memory', keys.join(', ')) :
+                "n/a - ${error.class.name}: ${error.message}".toString()
         keys.findAll { key -> !text.contains('"' + key + '", ') }.each { key ->
             println UASUtils.toCSVLine(key, '', message)
         }
@@ -466,10 +491,22 @@ def uasTimed(Map<String, Object> timings, String name, Closure body) {
         job['sectionIndex'] = timings.size() + 1
         job['sectionStarted'] = start
     }
+    // a section is skipped only when the report was stopped or the server is very low on memory; heavy parts
+    // inside the sections check for themselves (uasHeavyGuard, uasSafetyCheck(true))
+    String skip = uasSafetyCheck(false)
+    if (skip != null) {
+        println UASUtils.toCSVLine("uas_skipped_${name}".toString(), '', uasSafetySkipped(skip, "section ${name}".toString()))
+        timings[name] = 0L
+        return
+    }
     try {
         body()
     } catch (Throwable t) {
-        println "UAS ERROR: '${name}' failed: ${t}"
+        if (uasSafetyOutOfMemory(t)) {
+            println UASUtils.toCSVLine("uas_skipped_${name}".toString(), '', uasSafetySkipped('memory', "rest of section ${name}".toString(), true))
+        } else {
+            println "UAS ERROR: '${name}' failed: ${t}"
+        }
     } finally {
         timings[name] = System.currentTimeMillis() - start
     }
@@ -488,7 +525,7 @@ def uasRowEstimates() {
     if (_uasRowEstimates == null) {
         def connection = null
         try {
-            connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+            connection = uasProtectConnection(com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection())
             _uasRowEstimates = uasQueryRowEstimates(connection)
         } catch (Throwable ignored) {
             _uasRowEstimates = [:]
@@ -724,7 +761,7 @@ JDBC:
 - JNDI name: ${PropsUtil.get('jdbc.default.jndi.name')}"""
 
 // Based on code from Jorge Diaz on Slack
-def connection = DataAccess.getConnection()
+def connection = uasProtectConnection(DataAccess.getConnection())
 def connectionMetaData = connection.getMetaData()
 
 String dbName = connectionMetaData.getDatabaseProductName()
@@ -1008,12 +1045,23 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
                 }
                 def wc = []
                 def adt = []
-                DDMTemplateLocalServiceUtil.getDDMTemplates(QueryUtil.ALL_POS, QueryUtil.ALL_POS).each { template ->
+                // A few columns per template instead of the template objects (with their script text), so that
+                // installations with many templates do not fill the memory
+                def templateQuery = DDMTemplateLocalServiceUtil.dynamicQuery()
+                templateQuery.setProjection(ProjectionFactoryUtil.projectionList()
+                        .add(ProjectionFactoryUtil.property('classNameId'))
+                        .add(ProjectionFactoryUtil.property('templateKey'))
+                        .add(ProjectionFactoryUtil.property('userId'))
+                        .add(ProjectionFactoryUtil.property('language'))
+                        .add(ProjectionFactoryUtil.property('templateId')))
+                DDMTemplateLocalServiceUtil.dynamicQuery(templateQuery).each { row ->
+                    def template = [classNameId: row[0] as long, templateKey: row[1] as String, userId: row[2] as long, language: row[3] as String,
+                                    templateId: row[4] as long]
                     // Ignore BASIC-WEB-CONTENT
-                    if (template.getClassNameId() == wcTemplateClassnameId && template.getTemplateKey() != 'BASIC-WEB-CONTENT') {
+                    if (template.classNameId == wcTemplateClassnameId && template.templateKey != 'BASIC-WEB-CONTENT') {
                         wc << template
                     // Only show custom ADTs
-                    } else if (!(template.getUserId() in defaultUserIds)) {
+                    } else if (!(template.userId in defaultUserIds)) {
                         adt << template
                     }
                 }
@@ -1069,7 +1117,7 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
                 println UASUtils.toCSVLine("data_page_templates_count", "${uasClass('com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalServiceUtil').getLayoutPageTemplateEntriesCount()}", "")
             }
         }
-        uasGuard(['data_used_custom_portlets_count', 'data_used_liferay_portlets_count']) {
+        uasHeavyGuard(['data_used_custom_portlets_count', 'data_used_liferay_portlets_count']) {
             // Distinct portlet IDs only, instead of loading every portlet preferences row into memory
             def portletIdQuery = PortletPreferencesLocalServiceUtil.dynamicQuery()
             portletIdQuery.setProjection(ProjectionFactoryUtil.distinct(ProjectionFactoryUtil.property('portletId')))
@@ -1111,13 +1159,13 @@ def invoke__2_data_groovy(Map<String, Object> uasContext) {
             webContentTemplatesByLang.each { lang, templates ->
                 println UASUtils.toCSVLine(
                         "data_wc_templates_by_lang_${lang}_count", templates.size(),
-                        "Custom WC templates with '${lang}' as the language:\n${templates.collect { " - ${it.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
+                        "Custom WC templates with '${lang}' as the language:\n${templates.collect { " - ${DDMTemplateLocalServiceUtil.fetchDDMTemplate(it.templateId)?.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
             }
 
             adtTemplatesByLang.each { lang, templates ->
                 println UASUtils.toCSVLine(
                         "data_adt_templates_by_lang_${lang}_count", templates.size(),
-                        "Custom ADT templates with '${lang}' as the language:\n${templates.collect { " - ${it.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
+                        "Custom ADT templates with '${lang}' as the language:\n${templates.collect { " - ${DDMTemplateLocalServiceUtil.fetchDDMTemplate(it.templateId)?.nameCurrentValue} { templateKey=${it.templateKey}, templateId=${it.templateId} }" }.join('\n')}")
             }
         }
 
@@ -1305,7 +1353,7 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             DB db = DBManagerUtil.getDB()
             DBType dbType = db.getDBType()
 
-            connection = DataAccess.getConnection()
+            connection = uasProtectConnection(DataAccess.getConnection())
 
             DatabaseMetaData metadata = connection.getMetaData()
 
@@ -1351,6 +1399,18 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
                     estimated << tableName
                     return
                 }
+                // not safe to count (low memory, time limit or stopped): the estimate if there is one, otherwise not counted
+                String skip = uasSafetyCheck(true)
+                if (skip != null) {
+                    uasSafetySkipped(skip, 'exact row counts of data_tables_info', true)
+                    if (estimate != null) {
+                        tables << [name: tableName, rows: estimate]
+                        estimated << tableName
+                    } else {
+                        unreadable << "${tableName}: not counted to protect the server (${uasSafetyReason(skip)})"
+                    }
+                    return
+                }
                 def statement = null
                 ResultSet countResult = null
                 try {
@@ -1379,7 +1439,7 @@ def invoke__3_database_info_groovy(Map<String, Object> uasContext) {
             println UASUtils.toCSVLine('data_tables_count', "${tables.size()}", "")
             println UASUtils.toCSVLine('data_tables_info', "", "${tableDetails.toString()}")
             println UASUtils.toCSVLine('data_tables_unreadable_count', unreadable.size(),
-                    "Tables that could not be counted (query timeout ${queryTimeoutSeconds}s or error):\n${unreadable.collect { " - ${it}" }.join('\n')}")
+                    "Tables that could not be counted (query timeout ${queryTimeoutSeconds}s, error, or not counted to protect the server):\n${unreadable.collect { " - ${it}" }.join('\n')}")
             def estimatedCounts = [:]
             try {
                 estimatedCounts.putAll(_uasEstimatedCounts)
@@ -2266,7 +2326,7 @@ uasGuard(['newitems_total_commerce_products']) {
         def statement = null
         def result = null
         try {
-            connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+            connection = uasProtectConnection(com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection())
             statement = connection.createStatement()
             result = statement.executeQuery('select count(*) from CPDefinition')
             result.next()
@@ -2549,6 +2609,14 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
         def restrictions = com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil
         def layoutService = com.liferay.portal.kernel.service.LayoutLocalServiceUtil
 
+        // Scans of the portlet preferences and of the widget pages: skipped (or stopped early, then marked partial)
+        // when it is not safe to continue, see _uas_safety.groovy
+        String widgetSkip = uasSafetyCheck(true)
+        String widgetPartial = null
+        if (widgetSkip != null) {
+            String message = uasSafetySkipped(widgetSkip, 'widgets on pages (widget_*_pages_count)')
+            widgetChecks.each { check -> report("${check.key}_pages_count", null, message, '') }
+        } else {
         try {
             def preferencesService = com.liferay.portal.kernel.service.PortletPreferencesLocalServiceUtil
             def matchesCheck = { String portletId ->
@@ -2587,12 +2655,16 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             def statement = null
             def resultSet = null
             try {
-                connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+                connection = uasProtectConnection(com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection())
                 statement = connection.prepareStatement(sql, java.sql.ResultSet.TYPE_FORWARD_ONLY, java.sql.ResultSet.CONCUR_READ_ONLY)
                 widgetPatterns.eachWithIndex { pattern, index -> statement.setString(index + 1, '%' + pattern + '%') }
                 statement.setFetchSize(5000)
                 resultSet = statement.executeQuery()
+                long scanned = 0L
                 while (resultSet.next()) {
+                    if (++scanned % 5000L == 0L && (widgetPartial = uasSafetyCheck(true)) != null) {
+                        break
+                    }
                     String portletId = resultSet.getString(1)
                     if (portletId == null) {
                         continue
@@ -2626,7 +2698,10 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             }
             long widgetPages = layoutService.dynamicQueryCount(widgetPagesQuery())
             int batchSize = 500
-            for (int batchStart = 0; batchStart < widgetPages; batchStart += batchSize) {
+            for (int batchStart = 0; batchStart < widgetPages && widgetPartial == null; batchStart += batchSize) {
+                if ((widgetPartial = uasSafetyCheck(true)) != null) {
+                    break
+                }
                 def query = widgetPagesQuery()
                 query.setProjection(projections.projectionList()
                         .add(projections.property('plid'))
@@ -2665,11 +2740,15 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
             widgetChecks.each { check ->
                 def matchingIds = portletIdToPlids.keySet().findAll { id -> id.startsWith('com_liferay_') && check.patterns.any { id.contains(it) } }
                 def pages = matchingIds.collect { portletIdToPlids[it] }.flatten().findAll { !(it in controlPanelPlids) }.unique()
-                report("${check.key}_pages_count", pages.size(), check.status,
-                        matchingIds ? "Pages using it: ${pages.size()}, widget IDs: ${matchingIds.sort().join(', ')}" : '')
+                String details = matchingIds ? "Pages using it: ${pages.size()}, widget IDs: ${matchingIds.sort().join(', ')}" : ''
+                if (widgetPartial != null) {
+                    details = (details ? details + '; ' : '') + uasSafetySkipped(widgetPartial, 'widgets on pages (widget_*_pages_count)', true) + ' (at least this many pages)'
+                }
+                report("${check.key}_pages_count", pages.size(), check.status, details)
             }
         } catch (Throwable t) {
             report('widgets_pages_count', null, "n/a - ${t}", '')
+        }
         }
 
         // ------------------------------------------------------------------
@@ -2940,10 +3019,10 @@ def invoke__6_deprecations_groovy(Map<String, Object> uasContext) {
 
         // Velocity (VM) templates for web content / widgets
         try {
-            def vmTemplates = com.liferay.dynamic.data.mapping.service.DDMTemplateLocalServiceUtil.getDDMTemplates(-1, -1).findAll {
-                it.language == 'vm'
-            }
-            report('velocity_templates_count', vmTemplates.size(),
+            def templateService = com.liferay.dynamic.data.mapping.service.DDMTemplateLocalServiceUtil
+            def vmQuery = templateService.dynamicQuery()
+            vmQuery.add(restrictions.eq('language', 'vm'))
+            report('velocity_templates_count', templateService.dynamicQueryCount(vmQuery),
                     'Velocity (vm) web content / widget templates: migrate to FreeMarker (see data_wc_templates_by_lang_vm_count, data_adt_templates_by_lang_vm_count)', '')
         } catch (Throwable t) {
             report('velocity_templates_count', null, "n/a - ${t}", '')
@@ -3226,6 +3305,12 @@ def invoke__7_additional_info_groovy(Map<String, Object> uasContext) {
         // ------------------------------------------------------------------
         // Documents and Media storage (sizes from the database; the file store itself is not read)
         // ------------------------------------------------------------------
+        // sums over every file and file version: a heavy part, skipped when it is not safe (see _uas_safety.groovy)
+        String sizeSkip = uasSafetyCheck(true)
+        if (sizeSkip != null) {
+            String message = uasSafetySkipped(sizeSkip, 'Documents and Media sizes (data_dl_*_size_bytes)')
+            ['data_dl_total_size_bytes', 'data_dl_files_by_mime_type', 'data_dl_all_versions_size_bytes'].each { println UASUtils.toCSVLine(it, '', message) }
+        } else {
         try {
             def dlFileEntryService = com.liferay.document.library.kernel.service.DLFileEntryLocalServiceUtil
             def projections = com.liferay.portal.kernel.dao.orm.ProjectionFactoryUtil
@@ -3259,6 +3344,7 @@ def invoke__7_additional_info_groovy(Map<String, Object> uasContext) {
                     "All versions of all Documents and Media files: ${humanSize(versionsSize)} (approximate size of the file store to migrate)")
         } catch (Throwable t) {
             println UASUtils.toCSVLine('data_dl_total_size_bytes', '', "n/a - ${t}")
+        }
         }
 
         // ------------------------------------------------------------------
@@ -3789,7 +3875,7 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
         // ---- 4. Database ----------------------------------------------------------------------------------------------
         try {
             def dataAccess = loadClass('com.liferay.portal.kernel.dao.jdbc.DataAccess')
-            def connection = dataAccess.getConnection()
+            def connection = uasProtectConnection(dataAccess.getConnection())
             String product = ''
             String productVersion = ''
             int major = 0
@@ -4577,6 +4663,220 @@ def invoke__1_compatibility_groovy(Map<String, Object> uasContext) {
 } // END invoke__1_compatibility_groovy()
 // END included '1_compatibility.groovy'
 
+// BEGIN included '_uas_safety.groovy'
+// Server protection, shared by all scripts. The report never asks for a "quick" or "full" mode: it always starts
+// with the cheap parts, and every part checks first whether it is safe to run. Parts that could put load on the
+// server are skipped when it is not, so the report degrades to a light report instead of hurting the server:
+// - memory: heavy parts are skipped when the live data in the Java heap is above 70% of the maximum heap (or less
+//   than 256 MB is left), all remaining parts above 85%, and after an OutOfMemoryError (see uasSafetyLimits).
+// - time: heavy parts are skipped once the report has run for 30 minutes.
+// - stop: running the script with UAS_STOP = true stops a report that is running on this server.
+// - database: every statement gets a time-out (60 s unless the part sets its own), running statements are cancelled when the
+//   report is stopped, and on SQL Server and DB2 the report reads without taking locks (read uncommitted), so that
+//   it cannot block the users' changes.
+// The last line of the report, uas_report_completeness, says whether the report is full or light, and what was
+// skipped and why.
+
+// (no @Field: kept in the binding, so that it also works with the Groovy version of Liferay 6.1)
+def uasSafetyLimits() {
+    return [heapLimitHeavy: 0.70d, heapLimitAll: 0.85d, heapMinFreeMb: 256L, timeLimitMinutes: 30L, queryTimeoutSeconds: 60]
+}
+
+def uasSafetyState() {
+    def state = binding.hasVariable('_uasSafetyState') ? binding.getVariable('_uasSafetyState') : null
+    if (!(state instanceof Map)) {
+        state = [started: System.currentTimeMillis(), skipped: new LinkedHashMap(), partial: new LinkedHashMap(), outOfMemory: false]
+        binding.setVariable('_uasSafetyState', state)
+    }
+    return state
+}
+
+def uasSafetyJob() {
+    def job = binding.hasVariable('uasJob') ? binding.getVariable('uasJob') : null
+    return job instanceof Map ? (Map) job : null
+}
+
+// Live data in the Java heap as a share of the maximum heap: the heap pools after their last collection (young
+// pools are almost empty after a collection), or the current use of a pool that was not collected yet.
+def uasHeapUse() {
+    long max = Runtime.getRuntime().maxMemory()
+    long live = 0L
+    boolean measured = false
+    try {
+        for (pool in java.lang.management.ManagementFactory.getMemoryPoolMXBeans()) {
+            if (pool.getType() != java.lang.management.MemoryType.HEAP) {
+                continue
+            }
+            String name = (pool.getName() ?: '').toLowerCase()
+            def afterCollection = null
+            try {
+                afterCollection = pool.getCollectionUsage()
+            } catch (Throwable ignored) {
+            }
+            boolean young = name.contains('eden') || name.contains('survivor') || name.contains('young') || name.contains('nursery')
+            long used = afterCollection != null ? afterCollection.getUsed() : 0L
+            if (!young && used == 0L) {
+                used = pool.getUsage()?.getUsed() ?: 0L
+            }
+            live += used
+            measured = true
+        }
+    } catch (Throwable ignored) {
+    }
+    if (!measured || max <= 0L) {
+        Runtime runtime = Runtime.getRuntime()
+        live = runtime.totalMemory() - runtime.freeMemory()
+    }
+    return [live: live, max: max, share: max > 0L ? (live as double) / max : 0d]
+}
+
+// Null when it is safe to run the part, otherwise the reason ('stopped', 'memory' or 'time'). Heavy parts (scans of
+// large tables, counts of every table) are skipped earlier than light ones.
+def uasSafetyCheck(boolean heavy) {
+    def state = uasSafetyState()
+    def job = uasSafetyJob()
+    if (job != null && job['stop']) {
+        return 'stopped'
+    }
+    if (state['outOfMemory']) {
+        return 'memory'
+    }
+    def limits = uasSafetyLimits()
+    def heap = uasHeapUse()
+    if ((heap['share'] as double) >= (limits['heapLimitAll'] as double)) {
+        return 'memory'
+    }
+    if (heavy) {
+        if ((heap['share'] as double) >= (limits['heapLimitHeavy'] as double) ||
+                (heap['max'] as long) - (heap['live'] as long) < (limits['heapMinFreeMb'] as long) * 1048576L) {
+            return 'memory'
+        }
+        if (System.currentTimeMillis() - (state['started'] as long) >= (limits['timeLimitMinutes'] as long) * 60000L) {
+            return 'time'
+        }
+    }
+    return null
+}
+
+def uasSafetyReason(String reason) {
+    if (reason == 'stopped') {
+        return 'a stop request (UAS_STOP = true)'
+    }
+    if (reason == 'memory') {
+        def heap = uasHeapUse()
+        return "low free memory on the server (Java heap: ${(heap['live'] as long).intdiv(1048576L)} MB of ${(heap['max'] as long).intdiv(1048576L)} MB in use)"
+    }
+    if (reason == 'time') {
+        return "the time limit (the report had already run for ${uasSafetyLimits()['timeLimitMinutes']} minutes)"
+    }
+    return reason
+}
+
+// Records a part that was skipped (or stopped early: partial = true) and returns the description for its keys.
+def uasSafetySkipped(String reason, String part, boolean partial = false) {
+    def state = uasSafetyState()
+    def map = (partial ? state['partial'] : state['skipped']) as Map
+    if (!map.containsKey(reason)) {
+        map[reason] = []
+    }
+    if (!(part in map[reason])) {
+        map[reason] << part
+    }
+    return partial ? "partial - stopped early to protect the server: ${uasSafetyReason(reason)}".toString() :
+            "n/a - skipped to protect the server: ${uasSafetyReason(reason)}".toString()
+}
+
+def uasSafetyOutOfMemory(Throwable t) {
+    Throwable cause = t
+    for (int depth = 0; cause != null && depth < 10; depth++) {
+        if (cause instanceof OutOfMemoryError) {
+            uasSafetyState()['outOfMemory'] = true
+            return true
+        }
+        cause = cause.getCause()
+    }
+    return false
+}
+
+// Database connection for the report: every statement gets a time-out and can be cancelled when the report is
+// stopped; on SQL Server and DB2 it reads without taking locks. The connection is restored before it goes back to
+// the pool.
+def uasProtectConnection(java.sql.Connection connection) {
+    // (Liferay's own connection can be a proxy too, so the wrapper is recognised by its toString marker)
+    if (connection == null || (java.lang.reflect.Proxy.isProxyClass(connection.getClass()) &&
+            String.valueOf(connection).startsWith('UAS protected connection: '))) {
+        return connection
+    }
+    Integer originalIsolation = null
+    try {
+        String product = (connection.getMetaData().getDatabaseProductName() ?: '').toLowerCase()
+        if (product.contains('microsoft') || product.contains('sql server') || product.contains('db2')) {
+            int isolation = connection.getTransactionIsolation()
+            if (isolation != java.sql.Connection.TRANSACTION_READ_UNCOMMITTED) {
+                connection.setTransactionIsolation(java.sql.Connection.TRANSACTION_READ_UNCOMMITTED)
+                originalIsolation = isolation
+            }
+        }
+    } catch (Throwable ignored) {
+    }
+    def job = uasSafetyJob()
+    def statements = null
+    if (job != null) {
+        synchronized (job) {
+            if (!(job['statements'] instanceof Set)) {
+                job['statements'] = java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap()))
+            }
+            statements = job['statements']
+        }
+    }
+    int timeout = uasSafetyLimits()['queryTimeoutSeconds'] as int
+    def handler = { proxy, java.lang.reflect.Method method, Object[] args ->
+        if (method.getName() == 'toString' && !args) {
+            return 'UAS protected connection: ' + connection.toString()
+        }
+        if (method.getName() == 'close' && originalIsolation != null) {
+            try {
+                connection.setTransactionIsolation(originalIsolation)
+            } catch (Throwable ignored) {
+            }
+            originalIsolation = null
+        }
+        def result
+        try {
+            result = method.invoke(connection, args)
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw e.getCause()
+        }
+        if (result instanceof java.sql.Statement) {
+            try {
+                if (result.getQueryTimeout() == 0) {
+                    result.setQueryTimeout(timeout)
+                }
+            } catch (Throwable ignored) {
+            }
+            statements?.add(result)
+        }
+        return result
+    } as java.lang.reflect.InvocationHandler
+    return java.lang.reflect.Proxy.newProxyInstance(java.sql.Connection.class.getClassLoader(), [java.sql.Connection] as Class[], handler)
+}
+
+def uasCompletenessLine() {
+    def state = uasSafetyState()
+    def skipped = state['skipped'] as Map
+    def partial = state['partial'] as Map
+    if (skipped.isEmpty() && partial.isEmpty()) {
+        return UASUtils.toCSVLine('uas_report_completeness', 'full', 'Full report: no part was skipped.')
+    }
+    def lines = []
+    skipped.each { reason, parts -> lines << " - skipped because of ${uasSafetyReason(reason as String)}: ${(parts as List).join(', ')}" }
+    partial.each { reason, parts -> lines << " - stopped early because of ${uasSafetyReason(reason as String)}: ${(parts as List).join(', ')}" }
+    return UASUtils.toCSVLine('uas_report_completeness', 'light',
+            "Light report: some parts were skipped to protect the server. Everything else is complete and can be used.\n${lines.join('\n')}")
+}
+
+// END included '_uas_safety.groovy'
+
 // BEGIN included '_uas_large_installations.groovy'
 
 // Estimated rows per table from the database statistics (no table scan): table name in lower case -> rows.
@@ -4630,7 +4930,7 @@ def uasQueryRowEstimates(java.sql.Connection connection) {
 // finished in time, the Output shows the report as usual. Otherwise the Output says that it is still running, and
 // the next runs of the script show the progress or, once it is finished, the report (shown again on every run for
 // one hour after it finished). Nothing is written to the database or to files: the report is kept in memory.
-def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount) {
+def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount, boolean stop = false) {
     def pageOut = binding.hasVariable('out') ? binding.getVariable('out') : null
     def say = { text ->
         if (pageOut != null) {
@@ -4678,7 +4978,7 @@ def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int w
                 job = null
             }
         }
-        if (job == null) {
+        if (job == null && !stop) {
             job = java.util.Collections.synchronizedMap([status: 'running', started: now, options: options, server: server,
                     output: new StringWriter(), section: '', sectionIndex: 0, sectionStarted: now, lastLength: 0, lastGrowth: now])
             // Kept in an Object[] so that Server Administration > Properties > System Properties does not list the report
@@ -4701,6 +5001,74 @@ def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int w
             text = "${lines.size()} lines so far${lastKey ? ', last item: ' + lastKey : ''}"
         }
         return text
+    }
+
+    // UAS_STOP = true: stop the report that is running on this server. Its running database statement is cancelled
+    // and the remaining parts are skipped; the parts already finished are shown once, as a light report.
+    if (stop) {
+        if (job == null) {
+            say("""No upgrade assessment report is running on this server, so there is nothing to stop.
+
+What to do: set UAS_STOP back to false at the top of the script to run the report.
+""")
+            return
+        }
+        boolean finishedBefore = job['status'] == 'done' && job['stop'] != true
+        if (!finishedBefore) {
+            job['stop'] = true
+            def statements = job['statements']
+            if (statements instanceof Collection) {
+                def running = []
+                synchronized (statements) {
+                    running.addAll(statements)
+                }
+                running.each { statement ->
+                    try {
+                        statement.cancel()
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            long stopDeadline = System.currentTimeMillis() + Math.max(5, waitSeconds) * 1000L
+            while (job['status'] != 'done' && System.currentTimeMillis() < stopDeadline) {
+                try {
+                    def thread = job['thread']
+                    if (thread instanceof Thread) {
+                        ((Thread) thread).join(500L)
+                    } else {
+                        Thread.sleep(500L)
+                    }
+                } catch (InterruptedException ignored) {
+                    break
+                }
+            }
+        }
+        if (job['status'] == 'done') {
+            synchronized (props) {
+                def holder = props.get(key)
+                if (holder instanceof Object[] && ((Object[]) holder).length == 1 && ((Object[]) holder)[0].is(job)) {
+                    props.remove(key)
+                }
+            }
+            if (finishedBefore) {
+                say("""The upgrade assessment report on this server had already finished, so there was nothing to stop. Below is
+the report: you can save and send it as it is. Set UAS_STOP back to false to run the report again later.
+
+""")
+            } else {
+                say("""The upgrade assessment report on this server was stopped. Below are the parts it had finished (a light
+report): you can save and send it as it is. Set UAS_STOP back to false to run the full report again later.
+
+""")
+            }
+            say(job['output'].toString())
+        } else {
+            say("""The upgrade assessment report on this server is stopping: it skips all remaining parts.
+
+What to do: wait a minute, then click Execute again with UAS_STOP = true to see the parts it had finished.
+""")
+        }
+        return
     }
 
     if (job['options'] != options) {
@@ -4757,6 +5125,8 @@ finished, it is discarded and a new run with masking ${options == 'ON' ? 'on' : 
             }
         } as Runnable, 'uas-upgrade-assessment')
         thread.setDaemon(true)
+        // low priority: the users' requests on this server come first
+        thread.setPriority(Thread.MIN_PRIORITY)
         job['thread'] = thread
         thread.start()
     }
@@ -4779,8 +5149,13 @@ finished, it is discarded and a new run with masking ${options == 'ON' ? 'on' : 
 
     if (job['status'] == 'done') {
         say(job['output'].toString())
-        if (started) {
-            // finished within this request: shown once, as without the background run
+        boolean stoppedJob = job['stop'] == true
+        if (started || stoppedJob) {
+            // finished within this request, or stopped with UAS_STOP: shown once, so that the next click starts a new run
+            if (stoppedJob && !started) {
+                say(UASUtils.toCSVLine('uas_run', 'background',
+                        "Ran in the background on ${job['server']} and was stopped with UAS_STOP, so this is a light report. It is shown once: the next click starts a new full run.") + '\n')
+            }
             synchronized (props) {
                 def holder = props.get(key)
                 if (holder instanceof Object[] && ((Object[]) holder).length == 1 && ((Object[]) holder)[0].is(job)) {
@@ -4904,7 +5279,7 @@ def invoke__ce_edition_groovy(Map<String, Object> uasContext) {
 
         def connection = null
         try {
-            connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+            connection = uasProtectConnection(com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection())
             def dbProduct = connection.getMetaData().getDatabaseProductName()
             if (dbProduct =~ /(?i)hsql/) {
                 flags << "Database is Hypersonic (HSQL): not supported for production; migrate to a supported database before upgrading"
@@ -4994,8 +5369,9 @@ println """\
     ${UASUtils.toCSVLine('uas_section_durations', uasSectionTimings.values().sum(0), uasSectionTimings.collect { "${it.key}: ${it.value} ms" }.join(', '))}
     """.stripIndent()
 
+println uasCompletenessLine()
 // END common/_combined-footer.groovy
 }
 
-uasRunReportInBackground(uasRunReport, uasMetadata, UAS_MASK_PRIVATE_DATA, UAS_WAIT_SECONDS, 10)
+uasRunReportInBackground(uasRunReport, uasMetadata, UAS_MASK_PRIVATE_DATA, UAS_WAIT_SECONDS, 10, UAS_STOP)
 // END report run (in the background, see UAS_WAIT_SECONDS)

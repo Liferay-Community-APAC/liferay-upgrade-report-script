@@ -5,7 +5,7 @@ usage: sections.py <file> ...
 """
 import re, sys
 
-CALL = re.compile(r'(uasRunReportInBackground\(uasRunReport, uasMetadata, UAS_MASK_PRIVATE_DATA, UAS_WAIT_SECONDS, )\d+(\))')
+CALL = re.compile(r'(uasRunReportInBackground\(uasRunReport, uasMetadata, UAS_MASK_PRIVATE_DATA, UAS_WAIT_SECONDS, )\d+((?:, UAS_STOP)?\))')
 
 for path in sys.argv[1:]:
     s = open(path).read()

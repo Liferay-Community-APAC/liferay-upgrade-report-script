@@ -58,7 +58,7 @@ def invoke__ce_edition_groovy(Map<String, Object> uasContext) {
 
         def connection = null
         try {
-            connection = com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection()
+            connection = uasProtectConnection(com.liferay.portal.kernel.dao.jdbc.DataAccess.getConnection())
             def dbProduct = connection.getMetaData().getDatabaseProductName()
             if (dbProduct =~ /(?i)hsql/) {
                 flags << "Database is Hypersonic (HSQL): not supported for production; migrate to a supported database before upgrading"

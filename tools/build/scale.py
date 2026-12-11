@@ -99,7 +99,7 @@ def uasQueryRowEstimates(java.sql.Connection connection) {
 // finished in time, the Output shows the report as usual. Otherwise the Output says that it is still running, and
 // the next runs of the script show the progress or, once it is finished, the report (shown again on every run for
 // one hour after it finished). Nothing is written to the database or to files: the report is kept in memory.
-def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount) {
+def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount, boolean stop = false) {
     def pageOut = binding.hasVariable('out') ? binding.getVariable('out') : null
     def say = { text ->
         if (pageOut != null) {
@@ -147,7 +147,7 @@ def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int w
                 job = null
             }
         }
-        if (job == null) {
+        if (job == null && !stop) {
             job = java.util.Collections.synchronizedMap([status: 'running', started: now, options: options, server: server,
                     output: new StringWriter(), section: '', sectionIndex: 0, sectionStarted: now, lastLength: 0, lastGrowth: now])
             // Kept in an Object[] so that Server Administration > Properties > System Properties does not list the report
@@ -170,6 +170,74 @@ def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int w
             text = "${lines.size()} lines so far${lastKey ? ', last item: ' + lastKey : ''}"
         }
         return text
+    }
+
+    // UAS_STOP = true: stop the report that is running on this server. Its running database statement is cancelled
+    // and the remaining parts are skipped; the parts already finished are shown once, as a light report.
+    if (stop) {
+        if (job == null) {
+            say("""No upgrade assessment report is running on this server, so there is nothing to stop.
+
+What to do: set UAS_STOP back to false at the top of the script to run the report.
+""")
+            return
+        }
+        boolean finishedBefore = job['status'] == 'done' && job['stop'] != true
+        if (!finishedBefore) {
+            job['stop'] = true
+            def statements = job['statements']
+            if (statements instanceof Collection) {
+                def running = []
+                synchronized (statements) {
+                    running.addAll(statements)
+                }
+                running.each { statement ->
+                    try {
+                        statement.cancel()
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            long stopDeadline = System.currentTimeMillis() + Math.max(5, waitSeconds) * 1000L
+            while (job['status'] != 'done' && System.currentTimeMillis() < stopDeadline) {
+                try {
+                    def thread = job['thread']
+                    if (thread instanceof Thread) {
+                        ((Thread) thread).join(500L)
+                    } else {
+                        Thread.sleep(500L)
+                    }
+                } catch (InterruptedException ignored) {
+                    break
+                }
+            }
+        }
+        if (job['status'] == 'done') {
+            synchronized (props) {
+                def holder = props.get(key)
+                if (holder instanceof Object[] && ((Object[]) holder).length == 1 && ((Object[]) holder)[0].is(job)) {
+                    props.remove(key)
+                }
+            }
+            if (finishedBefore) {
+                say("""The upgrade assessment report on this server had already finished, so there was nothing to stop. Below is
+the report: you can save and send it as it is. Set UAS_STOP back to false to run the report again later.
+
+""")
+            } else {
+                say("""The upgrade assessment report on this server was stopped. Below are the parts it had finished (a light
+report): you can save and send it as it is. Set UAS_STOP back to false to run the full report again later.
+
+""")
+            }
+            say(job['output'].toString())
+        } else {
+            say("""The upgrade assessment report on this server is stopping: it skips all remaining parts.
+
+What to do: wait a minute, then click Execute again with UAS_STOP = true to see the parts it had finished.
+""")
+        }
+        return
     }
 
     if (job['options'] != options) {
@@ -226,6 +294,8 @@ finished, it is discarded and a new run with masking ${options == 'ON' ? 'on' : 
             }
         } as Runnable, 'uas-upgrade-assessment')
         thread.setDaemon(true)
+        // low priority: the users' requests on this server come first
+        thread.setPriority(Thread.MIN_PRIORITY)
         job['thread'] = thread
         thread.start()
     }
@@ -248,8 +318,13 @@ finished, it is discarded and a new run with masking ${options == 'ON' ? 'on' : 
 
     if (job['status'] == 'done') {
         say(job['output'].toString())
-        if (started) {
-            // finished within this request: shown once, as without the background run
+        boolean stoppedJob = job['stop'] == true
+        if (started || stoppedJob) {
+            // finished within this request, or stopped with UAS_STOP: shown once, so that the next click starts a new run
+            if (stoppedJob && !started) {
+                say(UASUtils.toCSVLine('uas_run', 'background',
+                        "Ran in the background on ${job['server']} and was stopped with UAS_STOP, so this is a light report. It is shown once: the next click starts a new full run.") + '\n')
+            }
             synchronized (props) {
                 def holder = props.get(key)
                 if (holder instanceof Object[] && ((Object[]) holder).length == 1 && ((Object[]) holder)[0].is(job)) {
