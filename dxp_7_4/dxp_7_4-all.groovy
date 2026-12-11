@@ -4630,7 +4630,8 @@ def uasQueryRowEstimates(java.sql.Connection connection) {
 // the next runs of the script show the progress or, once it is finished, the report (shown again on every run for
 // one hour after it finished). Nothing is written to the database or to files: the report is kept in memory.
 def uasRunReportInBackground(Closure report, Map metadata, boolean masked, int waitSeconds, int sectionCount) {
-    def pageOut = binding.hasVariable('out') ? binding.getVariable('out') : null
+    // binding.variables, not binding.hasVariable(): the Groovy of Liferay 6.x has no hasVariable().
+    def pageOut = binding.variables.containsKey('out') ? binding.getVariable('out') : null
     def say = { text ->
         if (pageOut != null) {
             pageOut.print(text.toString())
