@@ -2466,6 +2466,48 @@ def uasQueryRowEstimates(java.sql.Connection connection) {
     return estimates
 }
 
+// Liferay 6.1 keeps one script object per script text and gives it the variables (binding) of each new click, so
+// a click while the report runs would take over its output (out) and its job (uasJob). The report thread therefore
+// reads and writes the script variables in its own copy, found through this thread-local; other threads are not
+// affected.
+def uasThreadBindings() {
+    def props = System.getProperties()
+    def holder = props.get('uas.report.threadBindings')
+    if (!(holder instanceof Object[]) || ((Object[]) holder).length != 1 || !(((Object[]) holder)[0] instanceof ThreadLocal)) {
+        synchronized (props) {
+            holder = props.get('uas.report.threadBindings')
+            if (!(holder instanceof Object[]) || ((Object[]) holder).length != 1 || !(((Object[]) holder)[0] instanceof ThreadLocal)) {
+                holder = [new ThreadLocal()] as Object[]
+                props.put('uas.report.threadBindings', holder)
+            }
+        }
+    }
+    return (ThreadLocal) ((Object[]) holder)[0]
+}
+
+Object getProperty(String name) {
+    def threadBinding = uasThreadBindings().get()
+    if (threadBinding == null) {
+        return super.getProperty(name)
+    }
+    if (name == 'binding') {
+        return threadBinding
+    }
+    if (threadBinding.getVariables().containsKey(name)) {
+        return threadBinding.getVariable(name)
+    }
+    return getMetaClass().getProperty(this, name)
+}
+
+void setProperty(String name, Object value) {
+    def threadBinding = uasThreadBindings().get()
+    if (threadBinding == null || name == 'binding' || name == 'metaClass') {
+        super.setProperty(name, value)
+    } else {
+        threadBinding.setVariable(name, value)
+    }
+}
+
 // Report run: the report runs in a background thread of this server and this request waits up to UAS_WAIT_SECONDS
 // for it, so that a proxy or load balancer in front of Liferay cannot end it with a time-out error. When it is
 // finished in time, the Output shows the report as usual. Otherwise the Output says that it is still running, and
@@ -2647,20 +2689,24 @@ finished, it is discarded and a new run with masking ${options == 'ON' ? 'on' : 
         try { userName = principalThreadLocal?.getName() } catch (Throwable ignored) {}
         try { permissionChecker = permissionThreadLocal?.getPermissionChecker() } catch (Throwable ignored) {}
         def contextClassLoader = Thread.currentThread().getContextClassLoader()
-        def script = this
+        // the report thread has its own copy of the script variables (see uasThreadBindings)
+        def jobBinding = new Binding(new LinkedHashMap(this.getBinding().getVariables()))
         def thread = new Thread({
             Thread.currentThread().setContextClassLoader(contextClassLoader)
             try { if (companyId != null) companyThreadLocal.setCompanyId(companyId) } catch (Throwable ignored) {}
             try { if (userName != null) principalThreadLocal.setName(userName) } catch (Throwable ignored) {}
             try { if (permissionChecker != null) permissionThreadLocal.setPermissionChecker(permissionChecker) } catch (Throwable ignored) {}
             def writer = new PrintWriter(job['output'] as Writer, true)
-            script.getBinding().setVariable('uasJob', job)
-            script.getBinding().setVariable('out', writer)
+            jobBinding.setVariable('uasJob', job)
+            jobBinding.setVariable('out', writer)
+            def threadBindings = uasThreadBindings()
+            threadBindings.set(jobBinding)
             try {
                 report()
             } catch (Throwable t) {
                 writer.println "UAS ERROR: the report run failed: ${t}"
             } finally {
+                threadBindings.remove()
                 writer.flush()
                 job['finished'] = System.currentTimeMillis()
                 job['status'] = 'done'
